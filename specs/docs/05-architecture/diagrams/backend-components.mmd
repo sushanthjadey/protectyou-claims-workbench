@@ -1,0 +1,25 @@
+flowchart TB
+  HTTP[ASP.NET Core API Host]
+  APP[Application Services]
+  CLAIMS[Claims Module]
+  DOCS[Documents Module]
+  COMMS[Communications Module]
+  EXP[Exposure Query Module]
+  MARKET[Markets Reference Module]
+  PERSIST[Persistence Infrastructure]
+  STORAGE[Document Storage Adapter]
+  DB[(PostgreSQL)]
+  FS[(Private File Store)]
+  HTTP --> APP
+  APP --> CLAIMS
+  APP --> DOCS
+  APP --> COMMS
+  APP --> EXP
+  APP --> MARKET
+  CLAIMS --> PERSIST
+  DOCS --> PERSIST
+  COMMS --> PERSIST
+  EXP --> PERSIST
+  MARKET --> PERSIST
+  PERSIST --> DB
+  DOCS --> STORAGE --> FS

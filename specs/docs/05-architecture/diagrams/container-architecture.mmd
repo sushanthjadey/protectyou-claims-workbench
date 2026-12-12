@@ -1,0 +1,12 @@
+flowchart TB
+  Browser[Browser]
+  subgraph LocalWorkspace[Local development environment]
+    FE[Angular Frontend]
+    API[ASP.NET Core API - Modular Monolith]
+    DB[(PostgreSQL)]
+    FS[(Private Local File Storage)]
+  end
+  Browser --> FE
+  FE -->|REST / JSON / OpenAPI| API
+  API -->|EF Core| DB
+  API -->|Storage abstraction| FS

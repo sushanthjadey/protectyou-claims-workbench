@@ -1,0 +1,12 @@
+flowchart TB
+  subgraph DeveloperMachine[Developer workstation]
+    Browser[Browser]
+    NG[Angular dev server]
+    DOTNET[ASP.NET Core API]
+    PG[(PostgreSQL - Docker or local)]
+    STORE[(Configured private file directory)]
+    Browser --> NG
+    NG -->|/api proxy or configured API URL| DOTNET
+    DOTNET --> PG
+    DOTNET --> STORE
+  end

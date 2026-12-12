@@ -1,0 +1,58 @@
+erDiagram
+  CLAIM ||--o{ CLAIM_EVENT : has
+  CLAIM ||--o{ CLAIM_DOCUMENT : has
+  CLAIM ||--o{ CLAIM_COMMUNICATION : has
+  CLAIM ||--o{ EXPOSURE_SNAPSHOT : records
+  CLAIM }o--|| POLICY : references
+  CLAIM }o--o{ CLAIMANT : involves
+  CLAIM_COMMUNICATION }o--o| REPAIRER : concerns
+  CLAIM {
+    uuid claim_id PK
+    string claim_reference UK
+    string claim_type
+    string market_code
+    string status
+    int version
+  }
+  CLAIMANT {
+    uuid claimant_id PK
+    string display_name
+  }
+  POLICY {
+    uuid policy_id PK
+    string policy_number
+  }
+  CLAIM_EVENT {
+    uuid event_id PK
+    uuid claim_id FK
+    string event_type
+    datetime occurred_at
+    string actor_id
+  }
+  CLAIM_DOCUMENT {
+    uuid document_id PK
+    uuid claim_id FK
+    string storage_key
+    string media_type
+    bigint size_bytes
+  }
+  CLAIM_COMMUNICATION {
+    uuid communication_id PK
+    uuid claim_id FK
+    string channel
+    string direction
+    datetime occurred_at
+  }
+  REPAIRER {
+    uuid repairer_id PK
+    string display_name
+  }
+  EXPOSURE_SNAPSHOT {
+    uuid exposure_id PK
+    uuid claim_id FK
+    string currency_code
+    decimal reserve_amount
+    decimal paid_amount
+    decimal recovery_amount
+    datetime as_of
+  }
