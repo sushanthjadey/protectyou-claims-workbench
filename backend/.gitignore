@@ -2,6 +2,10 @@
 .env.*
 !.env.example
 node_modules/
+bin/
+obj/
+.vs/
+.idea/
 dist/
 coverage/
 playwright-report/

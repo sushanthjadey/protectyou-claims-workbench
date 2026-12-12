@@ -1,6 +1,6 @@
 # Backend Implementation Specification
 
-**Status:** Planning baseline; implementation blocked until G0–G4 approvals.
+**Status:** On 2026-12-13, the user approved the current baseline for BE-01 solution scaffolding. This approval is limited to the scaffold; business features remain gated by approved specifications and feature acceptance criteria.
 
 ## Technology baseline
 - C# / ASP.NET Core on .NET 10 LTS baseline; verify `dotnet --list-sdks` and install the latest servicing patch before scaffolding.
@@ -24,7 +24,7 @@ tests/
 migrations/
 ```
 
-The exact number of projects is an ADR decision. A feature-folder structure within fewer projects may be more appropriate for the timebox; do not create a project per tiny module.
+The BE-01 scaffold uses the six projects above. Business module folders and persistence projects remain out of scope until feature approval; do not create a project per tiny module.
 
 ## Proposed business modules
 - Claims: claim aggregate, status transition policy and queries/commands.
@@ -49,4 +49,4 @@ Apply server-side object authorization; validate file bytes and limits; private 
 Domain transition tests, application transaction tests, PostgreSQL integration tests, OpenAPI conformance, authorization tests, upload abuse/failure tests and endpoint error tests.
 
 ## Not included
-No source files, .sln, .csproj, controllers, entities or migrations have been generated in this bootstrap phase.
+No claims business endpoints, entities, repositories, persistence configuration or migrations are included in BE-01. The API project contains host setup, OpenAPI/Swagger UI, health checks and exception handling only.
