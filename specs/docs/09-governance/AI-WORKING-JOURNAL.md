@@ -36,6 +36,19 @@
 - **Evidence checked:** Read the domain model, data dictionary, lifecycle draft, use cases, and branch file inventory. No ERD was present. No tests or database/application code were run or generated.
 - **Human decision:** User authorized review and journal update only. Domain decisions and approval status remain pending.
 
+## 2026-12-13 — Architecture and diagram review
+
+- **Task / requirements:** Review architecture documents and Mermaid sources against approved requirements, covering separation, module/layer boundaries, API, persistence, transactions, concurrency, errors/resilience, and local deployment. Check diagram consistency with HLD/LLD; update this journal without implementing application code.
+- **Source specifications:** `specs/docs/05-architecture/HIGH-LEVEL-DESIGN.md`, `LOW-LEVEL-DESIGN.md`, `SECURITY-ARCHITECTURE.md`, `SYNC-ASYNC-DECISIONS.md`, ADR-001 through ADR-004, and the source diagrams under `specs/docs/05-architecture/diagrams/`.
+- **Prompt / instruction:** User requested an architecture and Mermaid review and this session’s journal update. Project architecture and diagram skills were applied.
+- **AI recommendation/output:** Frontend/backend separation, local topology, proposed modular-monolith rationale, API versioning, transaction boundary for claim status plus event, document upload compensation, and optimistic concurrency are described. Validation against approved requirements is blocked because the available requirements catalogue is Draft. Findings: backend-components diagram omits the LLD domain/port/adapter layers and visually suggests modules depend directly on persistence infrastructure; ERD claimant cardinality implies optional many-to-many while domain text says one-or-more claimants and dictionary lacks a junction/FKs; ERD policy cardinality appears mandatory-one while domain text says a claim may reference one; the data dictionary and ERD differ on represented fields; error paths omit several failure modes; status sequence has ambiguous 409/validation mapping; canonical OpenAPI source is absent from this branch. Mermaid text was inspected but not rendered or parser-validated.
+- **Accepted parts:** Keep separate deployables, one local modular monolith, explicit claim/event transaction, private document storage with compensation, and ETag-based optimistic concurrency as proposals pending approval.
+- **Rejected or changed parts:** No architecture document, diagram, requirement, or application source was changed.
+- **Reasoning:** The requirements and lifecycle available in the branch remain drafts. A proposed design can be reviewed for internal consistency, but it cannot be certified against approved requirements. Where diagrams imply cardinality or dependency details that the prose does not support, those implications need clarification rather than assumption.
+- **Evidence checked:** Read HLD, LLD, security and sync/async decisions, four ADRs, diagram index, all eight Mermaid sources, requirement status, and architecture/diagram skills. No application tests or Mermaid rendering were run.
+- **Human decision:** User requested review and journaling only. Architecture choices and relevant requirement approval remain pending.
+- **Follow-up:** Obtain approved requirements; reconcile the backend dependency diagram and ERD with the HLD/LLD and data dictionary; specify contract/error behavior and resilience cases; validate/render diagrams after revisions.
+
 ## 2026-12-13 — UI/UX documentation review
 
 - **Task / requirements:** Review the proposed claims UI/UX documentation for caseload/dashboard, work queue, claim details, documents, activity timeline, and repairer communications. Validate screens against approved use cases and assess information architecture, hierarchy, data presentation, states, responsiveness, accessibility, and missing interactions. Do not create Angular components or invent features; update this journal.

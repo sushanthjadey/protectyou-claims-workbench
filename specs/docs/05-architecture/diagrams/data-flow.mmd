@@ -1,0 +1,13 @@
+flowchart LR
+  User[Adjuster Browser]
+  FE[Angular UI]
+  API[ASP.NET Core API]
+  DB[(Claims relational data)]
+  FILES[(Private document storage)]
+  PII[Claimant / policy data]
+  User --> FE
+  FE -->|HTTPS API requests| API
+  API -->|Authorized claim queries / mutations| DB
+  API -->|Validated file stream| FILES
+  DB --- PII
+  API -.->|Logs: IDs, outcome, correlation; no PII| OBS[Application logs]

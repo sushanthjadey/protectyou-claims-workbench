@@ -1,0 +1,24 @@
+sequenceDiagram
+  actor Adjuster
+  participant UI as Angular UI
+  participant API as Claims API
+  participant DB as PostgreSQL
+  Adjuster->>UI: Choose permitted target status + reason
+  UI->>API: PATCH status + If-Match version
+  API->>DB: Begin transaction
+  API->>API: Authorize + validate transition
+  API->>DB: Update claim where version matches
+  alt Version matches and transition valid
+    API->>DB: Insert ClaimEvent
+    API->>DB: Commit
+    API-->>UI: 200 updated claim + new ETag
+    UI-->>Adjuster: Show confirmation and updated state
+  else Stale version
+    API->>DB: Rollback
+    API-->>UI: 412 Precondition Failed
+    UI-->>Adjuster: Refresh required
+  else Invalid transition
+    API->>DB: Rollback
+    API-->>UI: 409 Conflict / validation problem
+    UI-->>Adjuster: Explain allowed action
+  end

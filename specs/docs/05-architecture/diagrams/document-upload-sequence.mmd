@@ -1,0 +1,22 @@
+sequenceDiagram
+  actor Adjuster
+  participant UI as Angular UI
+  participant API as Documents API
+  participant FS as Private Storage
+  participant DB as PostgreSQL
+  Adjuster->>UI: Select file
+  UI->>API: Multipart upload + claim ID
+  API->>API: Authorize + validate file and claim
+  API->>FS: Write generated object key to staging/private storage
+  FS-->>API: Stored object reference
+  API->>DB: Insert document metadata + event
+  alt Metadata transaction commits
+    DB-->>API: Commit success
+    API-->>UI: 201 Created + metadata
+    UI-->>Adjuster: Show document
+  else Metadata commit fails
+    DB-->>API: Failure
+    API->>FS: Delete/quarantine staged object (compensation)
+    API-->>UI: 5xx/Problem Details
+    UI-->>Adjuster: Explain upload did not complete
+  end

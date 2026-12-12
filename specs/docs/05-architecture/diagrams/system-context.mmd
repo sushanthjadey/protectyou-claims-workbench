@@ -1,0 +1,8 @@
+flowchart LR
+  Adjuster[Claims Adjuster]
+  Repairer[Partner Repairer]
+  Workbench[ProtectYou Claims Workbench]
+  LocalDev[Local Developer]
+  Adjuster -->|Reviews and manages claims| Workbench
+  Repairer -.->|Communication counterparty; no portal assumed| Workbench
+  LocalDev -->|Runs locally / demonstrates| Workbench
