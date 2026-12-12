@@ -49,6 +49,19 @@
 - **Human decision:** User requested review and journaling only. Architecture choices and relevant requirement approval remain pending.
 - **Follow-up:** Obtain approved requirements; reconcile the backend dependency diagram and ERD with the HLD/LLD and data dictionary; specify contract/error behavior and resilience cases; validate/render diagrams after revisions.
 
+## 2026-12-13 — Application security and STRIDE review
+
+- **Task / requirements:** Perform a structured STRIDE review of application security documentation covering identity/access, authorization, validation, sensitive information, document upload/download, data protection, audit, injection, and dependencies. Map threats to mitigations and security requirements, distinguish proposed controls from implemented controls, and update this journal without claiming the application is secure.
+- **Source specifications:** `specs/docs/05-architecture/SECURITY-ARCHITECTURE.md`, `specs/docs/07-security/THREAT-MODEL.md`, `specs/docs/01-requirements/REQUIREMENTS.md`, document workflows, and the security-threat-review and secure-document-handling skills.
+- **Prompt / instruction:** User requested the structured security review and journal update; no application code generation or security certification claims.
+- **AI recommendation/output:** Documentation proposes trusted identity context, server-side object authorization, input/output validation, private storage, generated storage keys, safe download headers, data minimization, error/log hygiene, and dependency/secret scanning. These are documentation-only controls; there is no implementation or scan evidence. Requirement links are weak: NFR-006/007/009 are draft proposals, FR-004 is the explicit attachment capability, FR-011 audit events are proposed, and AC-021 is generic server-side authorization. No explicit requirement covers authorized document download, malware scanning, CSRF/CORS, rate/size limits, retention, or dependency scanning. Open decisions remain for identity, role/scope policy, data classification, file policy, malware scanning, retention, and production controls.
+- **Accepted parts:** Treat client data as untrusted; authorize each claim and document operation on the server; use opaque storage keys and private storage; avoid logging claimant data; do not represent proposed controls as implemented.
+- **Rejected or changed parts:** No security, requirement, architecture, or application document was changed. No control was described as implemented or verified.
+- **Reasoning:** The threat model and security architecture are explicitly preliminary/proposed, while the requirements catalogue is Draft. A mitigation listed in documentation does not establish runtime enforcement. Threat coverage was mapped to proposed controls and draft requirement references only.
+- **Evidence checked:** Read the threat model, security architecture, requirements catalogue, skills, and branch file list. No application source, tests, dependency scan, secrets scan, or runtime configuration was inspected or executed.
+- **Human decision:** User authorized review and journal update only. Security policy choices and requirement approval remain pending.
+- **Follow-up:** Obtain approved requirements and security decisions; convert accepted mitigations into traceable requirements and abuse-case tests; verify controls in implementation and report evidence separately.
+
 ## 2026-12-13 — UI/UX documentation review
 
 - **Task / requirements:** Review the proposed claims UI/UX documentation for caseload/dashboard, work queue, claim details, documents, activity timeline, and repairer communications. Validate screens against approved use cases and assess information architecture, hierarchy, data presentation, states, responsiveness, accessibility, and missing interactions. Do not create Angular components or invent features; update this journal.
