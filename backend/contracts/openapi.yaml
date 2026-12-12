@@ -1,0 +1,385 @@
+openapi: 3.1.0
+info:
+  title: ProtectYou Claims Workbench API
+  version: 0.1.0-draft
+  description: >
+    Initial proposed contract for assessment planning. Not approved for implementation
+    until reviewed against the product requirements and domain decisions.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Proposed local API URL; confirm actual port during setup.
+tags:
+  - name: Workbench
+  - name: Claims
+  - name: Claim Activity
+  - name: Documents
+  - name: Communications
+  - name: Markets
+paths:
+  /workbench/summary:
+    get:
+      tags: [Workbench]
+      summary: Get caseload summary
+      operationId: getWorkbenchSummary
+      responses:
+        "200":
+          description: Summary for current adjuster context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkbenchSummary"
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims:
+    get:
+      tags: [Claims]
+      summary: Search and page claims
+      operationId: listClaims
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: claimType
+          schema: { type: string }
+        - in: query
+          name: marketCode
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [reportedAt, lastActivityAt, claimReference], default: lastActivityAt }
+        - in: query
+          name: direction
+          schema: { type: string, enum: [asc, desc], default: desc }
+      responses:
+        "200":
+          description: Paged claims
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedClaims"
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+    get:
+      tags: [Claims]
+      summary: Get claim detail
+      operationId: getClaim
+      responses:
+        "200":
+          description: Claim details
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimDetail" }
+        "404":
+          description: Claim not found
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}/status:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+    patch:
+      tags: [Claims]
+      summary: Update claim status
+      operationId: updateClaimStatus
+      parameters:
+        - in: header
+          name: If-Match
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateClaimStatusRequest" }
+      responses:
+        "200":
+          description: Status updated
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimDetail" }
+        "409":
+          description: Invalid business transition
+        "412":
+          description: Claim version is stale
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}/events:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+    get:
+      tags: [Claim Activity]
+      summary: List claim events
+      operationId: listClaimEvents
+      responses:
+        "200":
+          description: Claim events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ClaimEvent" }
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}/documents:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+    get:
+      tags: [Documents]
+      summary: List claim documents
+      operationId: listClaimDocuments
+      responses:
+        "200":
+          description: Document metadata list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ClaimDocument" }
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      tags: [Documents]
+      summary: Upload a claim document
+      operationId: uploadClaimDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                description:
+                  type: string
+                  maxLength: 500
+      responses:
+        "201":
+          description: Document metadata created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimDocument" }
+        "413":
+          description: Upload too large
+        "415":
+          description: Unsupported file type
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}/communications:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+    get:
+      tags: [Communications]
+      summary: List communication records
+      operationId: listClaimCommunications
+      responses:
+        "200":
+          description: Communication records
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ClaimCommunication" }
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      tags: [Communications]
+      summary: Record a communication
+      operationId: createClaimCommunication
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCommunicationRequest" }
+      responses:
+        "201":
+          description: Communication record created; this does not imply a message was sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimCommunication" }
+        default:
+          $ref: "#/components/responses/Problem"
+  /markets:
+    get:
+      tags: [Markets]
+      summary: List configured markets
+      operationId: listMarkets
+      responses:
+        "200":
+          description: Market reference data
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Market" }
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    ClaimId:
+      in: path
+      name: claimId
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: Problem Details response
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        traceId: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    WorkbenchSummary:
+      type: object
+      required: [totalClaims]
+      properties:
+        totalClaims: { type: integer, minimum: 0 }
+        countsByStatus:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+        exposure:
+          $ref: "#/components/schemas/ExposureSummary"
+    PagedClaims:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ClaimListItem" }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }
+    ClaimListItem:
+      type: object
+      required: [claimId, claimReference, claimType, status, marketCode]
+      properties:
+        claimId: { type: string, format: uuid }
+        claimReference: { type: string }
+        claimType: { type: string }
+        status: { type: string }
+        marketCode: { type: string }
+        reportedAt: { type: string, format: date-time }
+        lastActivityAt: { type: string, format: date-time }
+        exposure:
+          $ref: "#/components/schemas/ExposureSummary"
+    ClaimDetail:
+      allOf:
+        - $ref: "#/components/schemas/ClaimListItem"
+        - type: object
+          properties:
+            lossDate: { type: string, format: date-time }
+            description: { type: string }
+            version: { type: integer }
+            policyReference: { type: string }
+            claimant:
+              type: object
+              properties:
+                displayName: { type: string }
+            allowedTransitions:
+              type: array
+              items: { type: string }
+    UpdateClaimStatusRequest:
+      type: object
+      required: [targetStatus]
+      properties:
+        targetStatus: { type: string }
+        reason: { type: string, maxLength: 1000 }
+    ClaimEvent:
+      type: object
+      required: [eventId, eventType, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        eventType: { type: string }
+        occurredAt: { type: string, format: date-time }
+        actorDisplay: { type: string }
+        summary: { type: string }
+    ClaimDocument:
+      type: object
+      required: [documentId, fileName, mediaType, sizeBytes, uploadedAt]
+      properties:
+        documentId: { type: string, format: uuid }
+        fileName: { type: string }
+        mediaType: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        description: { type: string }
+        uploadedAt: { type: string, format: date-time }
+        uploadedBy: { type: string }
+    CreateCommunicationRequest:
+      type: object
+      required: [channel, direction, summary]
+      properties:
+        repairerReference: { type: string }
+        channel: { type: string }
+        direction: { type: string, enum: [inbound, outbound] }
+        subject: { type: string, maxLength: 200 }
+        summary: { type: string, maxLength: 5000 }
+        occurredAt: { type: string, format: date-time }
+    ClaimCommunication:
+      allOf:
+        - $ref: "#/components/schemas/CreateCommunicationRequest"
+        - type: object
+          required: [communicationId, recordedAt]
+          properties:
+            communicationId: { type: string, format: uuid }
+            recordedAt: { type: string, format: date-time }
+            recordedBy: { type: string }
+            deliveryStatus:
+              type: string
+              description: Only meaningful if an actual delivery integration exists.
+    ExposureSummary:
+      type: object
+      properties:
+        currencyCode: { type: string, pattern: "^[A-Z]{3}$" }
+        reserveAmount: { type: number, format: double }
+        paidAmount: { type: number, format: double }
+        recoveryAmount: { type: number, format: double }
+        outstandingAmount:
+          type: number
+          description: Formula must be approved before this field is computed.
+        asOf: { type: string, format: date-time }
+        isStale: { type: boolean }
+    Market:
+      type: object
+      required: [code, displayName]
+      properties:
+        code: { type: string }
+        displayName: { type: string }
+        currencyCode: { type: string }
+        locale: { type: string }

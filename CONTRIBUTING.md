@@ -2,7 +2,7 @@
 
 ## Repository boundaries
 
-This repository contains workspace-level guidance and coordination for three separate projects: specs, frontend and backend. In the source workspace, their directories are `protectyou-claims-workbench-specs`, `protectyou-claims-workbench-frontend` and `protectyou-claims-workbench-backend`. Each project has its own Git repository and history.
+This repository contains workspace-level guidance and coordination for three separate projects: specs, frontend and backend. Their directory paths in this workspace are `specs/`, `frontend/` and `backend/`. Each project has its own Git repository and history.
 
 - Make specification and canonical API changes in `specs`.
 - Make Angular changes in `frontend`.

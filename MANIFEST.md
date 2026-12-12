@@ -5,11 +5,11 @@ Workspace repository checkout: this repository's root.
 
 ## Independent project repositories
 
-The source workspace is designed to contain three independent project Git repositories, each on `main` with at least one local commit:
+The source workspace is designed to contain three independent project Git repositories under these directory paths, each on `main` with at least one local commit:
 
-- `protectyou-claims-workbench-specs` (`specs`)
-- `protectyou-claims-workbench-frontend` (`frontend`)
-- `protectyou-claims-workbench-backend` (`backend`)
+- `specs/`
+- `frontend/`
+- `backend/`
 
 Run `git log --oneline` inside each project repository to inspect its local history. The generated source workspace did not configure GitHub remotes for these three project repositories. The workspace-level repository `protectyou-claims-workbench` has its own Git history and remote.
 

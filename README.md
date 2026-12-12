@@ -7,9 +7,9 @@ Specification-first, Codex-driven workspace for the Chubb CECI take-home assessm
 
 | Directory | Responsibility | Canonical ownership |
 |---|---|---|
-| `protectyou-claims-workbench-specs/` (`specs`) | Product and technical specifications | PRD, requirements, domain model, architecture, diagrams, ADRs, OpenAPI, AI Working Journal |
-| `protectyou-claims-workbench-frontend/` (`frontend`) | Angular frontend | Angular implementation, UX components, frontend tests, accessibility |
-| `protectyou-claims-workbench-backend/` (`backend`) | .NET backend | API, domain/application logic, persistence, authorization, backend tests |
+| `specs/` | Product and technical specifications | PRD, requirements, domain model, architecture, diagrams, ADRs, OpenAPI, AI Working Journal |
+| `frontend/` | Angular frontend | Angular implementation, UX components, frontend tests, accessibility |
+| `backend/` | .NET backend | API, domain/application logic, persistence, authorization, backend tests |
 
 This repository is the workspace and governance repository. The specs, frontend and backend projects keep separate Git repositories and histories in the directories listed above. Make project changes in the corresponding project repository; use this repository for workspace-level guidance and coordination.
 

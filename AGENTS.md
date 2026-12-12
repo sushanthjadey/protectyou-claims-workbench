@@ -1,13 +1,13 @@
 # Workspace Instructions — ProtectYou Claims Workbench
 
 ## Mission
-Coordinate specification-first development across three independent project repositories: `protectyou-claims-workbench-specs` (specs), `protectyou-claims-workbench-frontend` (frontend) and `protectyou-claims-workbench-backend` (backend). This repository owns workspace-level governance and coordination.
+Coordinate specification-first development across three independent project repositories in `specs/`, `frontend/` and `backend/`. This repository owns workspace-level governance and coordination.
 
 ## Mandatory rules
 1. **Specification first:** do not create application source code until the relevant specification is explicitly `Approved` by the user.
 2. **No silent assumptions:** label content as Assessment fact, Confirmed decision, Proposed assumption or Open question.
 3. **Separate repositories:** preserve the independent Git histories. Make project changes in the corresponding project repository; do not put frontend/backend implementation into `specs`.
-4. **Canonical contract:** `protectyou-claims-workbench-specs/docs/06-api/openapi.yaml` is the only canonical API contract. Frontend/backend copies are read-only mirrors until an approved contract change is made.
+4. **Canonical contract:** `specs/docs/06-api/openapi.yaml` is the only canonical API contract. Frontend/backend copies are read-only mirrors until an approved contract change is made.
 5. **Cross-repo change control:** propose contract/requirement changes in specs first. Then synchronize consumers via reviewed changes.
 6. **ADR required:** significant architecture changes require an ADR with context, alternatives, decision, consequences and status.
 7. **Diagrams are deliverables:** update Mermaid sources when architecture, data flow, boundaries, security or deployment changes.
