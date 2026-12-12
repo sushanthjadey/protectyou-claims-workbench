@@ -44,4 +44,4 @@
 - [ ] Error responses do not disclose internals.
 
 ## Open decisions
-See `docs/09-governance/OPEN-QUESTIONS.md` for identity, data classification, market boundary, retention, malware scanning and file policy.
+Identity, data classification, market boundary, retention, malware scanning and file policy remain unresolved decisions; record confirmed outcomes in `../00-product/ASSUMPTIONS-AND-DECISIONS.md`.
