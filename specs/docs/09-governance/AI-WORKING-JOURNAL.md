@@ -49,6 +49,20 @@
 - **Human decision:** User requested review and journaling only. Architecture choices and relevant requirement approval remain pending.
 - **Follow-up:** Obtain approved requirements; reconcile the backend dependency diagram and ERD with the HLD/LLD and data dictionary; specify contract/error behavior and resilience cases; validate/render diagrams after revisions.
 
+## 2026-12-13 — Canonical OpenAPI contract review
+
+- **Task / requirements:** Review the canonical OpenAPI contract against use cases and functional requirements, checking claims, search/filtering, details, status, documents, communications, exposure, paging/sorting, validation, errors, status codes, versioning, and security. Do not add undocumented endpoints; keep the canonical contract in this repository; update this journal.
+- **Source specifications:** `specs/docs/06-api/openapi.yaml`, `specs/docs/01-requirements/REQUIREMENTS.md`, `USER-STORIES-AND-ACCEPTANCE.md`, `USE-CASES.md`, and the claims API/cross-repository governance skills.
+- **Prompt / instruction:** User requested contract review, requirement mapping, and this session’s journal update.
+- **AI recommendation/output:** The contract covers claims listing/detail/status, events, document list/upload, communication list/create, workbench summary, and markets. It defines pagination/sorting, If-Match/ETag, multipart upload responses, and a Problem Details schema. Findings: requirements and scope are Draft, so approval alignment cannot be certified; no operation declares security; no document download operation is defined; validation/error status schemas are incomplete or lack Problem Details content for explicit 404/409/412/413/415 responses; the API has no inline FR mapping; and several schemas/constraints need clarification. Exposure is nested in summary/detail rather than a separate endpoint. Contract remains located in this repository.
+- **Endpoint mapping:** `GET /workbench/summary` → FR-001; `GET /claims` → FR-001, FR-009, FR-014; `GET /claims/{claimId}` → FR-002, FR-006, FR-007, FR-008, FR-014; `PATCH /claims/{claimId}/status` → FR-003, FR-008, FR-011, FR-015; `GET /claims/{claimId}/events` → FR-008, FR-011; `GET/POST /claims/{claimId}/documents` → FR-004, FR-012; `GET/POST /claims/{claimId}/communications` → FR-005, FR-013; `GET /markets` → FR-014. These are review mappings, not new requirements.
+- **Accepted parts:** Retain the current endpoint set and canonical contract location; do not add download or other operations without approved use-case/requirement support.
+- **Rejected or changed parts:** No OpenAPI paths, schemas, requirements, or application code were changed.
+- **Reasoning:** The OpenAPI description labels the contract draft and not approved. Its API version path is `/api/v1`, while `info.version` is `0.1.0-draft`; no contract approval/version provenance is recorded. Presence of a Problem Details schema does not ensure each error response uses it, and a contract security scheme is not declared.
+- **Evidence checked:** Read the OpenAPI YAML, draft requirements, user stories/acceptance, use cases, and contract governance guidance. No parser/linter, contract test, or implementation was run or inspected.
+- **Human decision:** User requested review and journaling only. No API contract approval was recorded.
+- **Follow-up:** Obtain approved use cases and requirements; decide security scheme and operation scopes, error response contracts, download behavior if required, validation constraints, and version/provenance policy; then update this canonical file only through review.
+
 ## 2026-12-13 — Application security and STRIDE review
 
 - **Task / requirements:** Perform a structured STRIDE review of application security documentation covering identity/access, authorization, validation, sensitive information, document upload/download, data protection, audit, injection, and dependencies. Map threats to mitigations and security requirements, distinguish proposed controls from implemented controls, and update this journal without claiming the application is secure.
