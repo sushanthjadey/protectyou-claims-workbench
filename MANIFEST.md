@@ -1,8 +1,7 @@
 # Workspace Manifest
 
 Generated workspace: ProtectYou Claims Workbench
-Source workspace directory: `D:\Projects\Chubb\ProtectYouClaimsWorkbench`
-Workspace repository checkout: `D:\Projects\GitHub\protectyou-claims-workbench`
+Workspace repository checkout: this repository's root.
 
 ## Independent project repositories
 

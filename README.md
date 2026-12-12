@@ -29,10 +29,9 @@ Only project folders, Markdown specification files, Mermaid architecture diagram
 5. Approve gates G0–G4 before asking Codex to implement features.
 
 ## Codex
-From PowerShell:
+From PowerShell, open the repository root and run:
 
 ```powershell
-cd D:\Projects\GitHub\protectyou-claims-workbench
 codex
 ```
 
