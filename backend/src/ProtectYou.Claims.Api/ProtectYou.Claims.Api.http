@@ -1,0 +1,4 @@
+@ProtectYou.Claims.Api_HostAddress = http://localhost:5272
+
+GET {{ProtectYou.Claims.Api_HostAddress}}/health
+Accept: application/json
