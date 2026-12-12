@@ -23,8 +23,8 @@ Only project folders, Markdown specification files, Mermaid architecture diagram
 
 ## Start here
 1. Read workspace `AGENTS.md`.
-2. Read `docs/BUILD-AND-APPROVAL-SEQUENCE.md`.
-3. Review `protectyou-claims-workbench-specs/docs/00-product/ASSESSMENT-BRIEF-INTERPRETATION.md`, `protectyou-claims-workbench-specs/docs/00-product/PRD.md` and `protectyou-claims-workbench-specs/docs/09-governance/OPEN-QUESTIONS.md`.
+2. Read `specs/docs/09-governance/WORKSPACE-GOVERNANCE.md`.
+3. Review `specs/docs/00-product/PRD.md`, `specs/docs/00-product/PRODUCT-SCOPE.md` and `specs/docs/00-product/ASSUMPTIONS-AND-DECISIONS.md`.
 4. Review the domain model, architecture, diagrams, security and OpenAPI.
 5. Approve gates G0–G4 before asking Codex to implement features.
 
@@ -39,20 +39,13 @@ Run Codex from the workspace root when coordinating a feature across repositorie
 
 ## AI hand-off files
 - `CHATGPT-PROJECT-INSTRUCTIONS.md`: paste into a ChatGPT Project's instructions if using ChatGPT alongside Codex.
-- `docs/CODEX-BOOTSTRAP-PROMPT.md`: first Codex session audit prompt; it explicitly prevents source-code generation before approval.
+- `specs/docs/09-governance/CODEX-BOOTSTRAP-PROMPT.md`: first Codex session audit prompt; it explicitly prevents source-code generation before approval.
 
 ## Project skills
-Workspace-specific Codex skills are in [`.agents/skills/`](.agents/skills/). Read the relevant skill before using it. Before installing third-party skills, review [`docs/skills/SKILLS-CATALOG.md`](docs/skills/SKILLS-CATALOG.md) and [`docs/skills/THIRD-PARTY-SKILL-POLICY.md`](docs/skills/THIRD-PARTY-SKILL-POLICY.md). Inspect upstream source and dependencies before running an installer.
-
-To install the selected Codex skills from PowerShell:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\install-codex-skills.ps1
-```
+Workspace-specific Codex skills are in [`.agents/skills/`](.agents/skills/). Read the relevant skill before using it. Treat external skills and scripts as untrusted; inspect their source and dependencies before installing or running them.
 
 ## Diagrams
-Editable Mermaid `.mmd` sources live in `protectyou-claims-workbench-specs/docs/05-architecture/diagrams/`. Update documentation and diagrams together whenever an architectural decision changes.
+Editable Mermaid `.mmd` sources live in `specs/docs/05-architecture/diagrams/`. Update documentation and diagrams together whenever an architectural decision changes.
 
 ## Assumptions
 The uploaded CECI assessment is the source for assessment facts and rubric. All additional business behaviours, data fields, lifecycle states, role models and NFR targets in this workspace are proposals until approved.

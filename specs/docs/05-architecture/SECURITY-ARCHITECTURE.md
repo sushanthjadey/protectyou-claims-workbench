@@ -43,4 +43,4 @@
 - Dependency scanning and secret scanning before code is merged.
 
 ## Threat modelling
-See `docs/07-security/THREAT-MODEL.md`. Security review must be repeated when auth, document handling, integrations or data model changes.
+See `../07-security/THREAT-MODEL.md`. Security review must be repeated when auth, document handling, integrations or data model changes.
