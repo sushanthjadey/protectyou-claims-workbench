@@ -23,3 +23,15 @@
 - **Reasoning:** The product scope explicitly says `Draft`. A draft can support a consistency review but cannot serve as the approved baseline requested. Ambiguous business policies must remain open questions; review recommendations identify needed decisions without supplying their values.
 - **Evidence checked:** Read the branch’s product scope, requirements catalogue, user stories and acceptance criteria, use cases, workflows, and available repository file list. No traceability matrix is present in this branch. No tests or application code were run or changed.
 - **Human decision:** User authorized review and journal update only. Product scope and requirements remain unapproved in the available documents.
+
+## 2026-12-13 — Claims domain and data model review
+
+- **Task / requirements:** Review Claim, Claimant, Policy, documents, claim events, repairer communications, and financial exposure against approved use cases; assess relationships, cardinality, ownership, constraints, lifecycle, and ERD/data-dictionary consistency. Do not generate database code; update this journal.
+- **Source specifications:** `specs/docs/02-domain/DOMAIN-MODEL.md`, `specs/docs/02-domain/DATA-DICTIONARY.md`, `specs/docs/02-domain/CLAIM-LIFECYCLE.md`, and `specs/docs/01-requirements/USE-CASES.md`.
+- **Prompt / instruction:** User requested domain/data-model review and journal update, with no architecture or application implementation.
+- **AI recommendation/output:** The use cases and lifecycle are marked Draft/Proposed, so validation against approved use cases is blocked. The branch has no ERD or diagram index. The conceptual model identifies the requested entities, but claimant cardinality, policy ownership/association, repairer identity/reference, and exposure-to-claim ownership remain underspecified. The data dictionary omits relationship keys and several lifecycle/ownership constraints, so ERD consistency cannot be verified. Preserve open decisions for status lifecycle, claim/claimant and claim/policy cardinality, data retention/PII, document policy, communication semantics, and exposure definitions.
+- **Accepted parts:** Review remained conceptual and identified unknown rules as unresolved instead of supplying business values.
+- **Rejected or changed parts:** No domain documents, use cases, architecture, or application code were changed.
+- **Reasoning:** Draft use cases cannot be treated as approved authority. The ERD is absent from this branch, and the available conceptual model and dictionary do not define enough relationships or constraints to confirm structural consistency.
+- **Evidence checked:** Read the domain model, data dictionary, lifecycle draft, use cases, and branch file inventory. No ERD was present. No tests or database/application code were run or generated.
+- **Human decision:** User authorized review and journal update only. Domain decisions and approval status remain pending.
