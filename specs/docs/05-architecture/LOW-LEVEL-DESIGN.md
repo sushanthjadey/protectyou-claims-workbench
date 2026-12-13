@@ -34,6 +34,7 @@ Keep feature state close to the feature. Adopt RxJS for asynchronous streams and
 
 - Versioned base path `/api/v1`.
 - Resource-oriented routes.
+- BE-04 list/detail reads use an Application query contract and Infrastructure projections; the API does not return tracked entities.
 - DTOs are separate from EF entities/domain objects.
 - Consistent RFC 9457 Problem Details responses.
 - Paging parameters have documented defaults and maximums.

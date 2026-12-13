@@ -53,4 +53,4 @@
 - Use `.agents/skills/visualize` when an explanatory visual materially improves the answer; use `.agents/skills/plugin-management` only for plugin inventory or configuration tasks.
 
 ## Current phase
-BE-03 Claims Persistence is approved for implementation within `docs/BACKEND-IMPLEMENTATION-SPEC.md`. Do not add business endpoints, change domain rules or OpenAPI, or begin unrelated features without their own approved specifications and G0–G4 readiness.
+BE-03 Claims Persistence and BE-04 Claims Query APIs are approved within `docs/BACKEND-IMPLEMENTATION-SPEC.md`. BE-04 is limited to canonical `GET /claims` and `GET /claims/{claimId}` operations; query routes use a Development-only demo adjuster and remain unmapped outside Development until authentication is configured. Do not implement claim modifications, change domain rules, or begin unrelated features without their own approved specifications and G0–G4 readiness.

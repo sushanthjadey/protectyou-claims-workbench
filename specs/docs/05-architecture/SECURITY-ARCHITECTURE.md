@@ -17,6 +17,10 @@
 - Least privilege: no default cross-market or cross-adjuster access unless policy says so.
 - Never trust a market, adjuster ID or role supplied in request body as proof of access.
 
+### BE-04 local query decision
+
+**Approved by the user on 2026-12-13:** BE-04 uses a fixed Development-only demo adjuster identity. Claim list and detail queries are filtered to that identity's assigned claims; identity is not supplied by request input. The routes are not mapped outside Development. This decision is limited to local synthetic-data use and does not approve production authentication or authorization policy.
+
 ## Data protection
 - Classify claimant and policy data as sensitive pending formal classification.
 - Minimize personal data in API payloads and logs.

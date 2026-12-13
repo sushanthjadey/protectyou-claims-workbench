@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: ProtectYou Claims Workbench API
-  version: 0.1.0-draft
+  version: 0.1.0
   description: >
-    Initial proposed contract for assessment planning. Not approved for implementation
-    until reviewed against the product requirements and domain decisions.
+    Human-approved contract baseline (2026-12-13). BE-04 implements only the existing
+    GET /claims and GET /claims/{claimId} operations; other operations are outside its scope.
 servers:
   - url: http://localhost:5000/api/v1
     description: Proposed local API URL; confirm actual port during setup.

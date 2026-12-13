@@ -67,5 +67,7 @@ dotnet test tests/ProtectYou.Claims.IntegrationTests
 
 Configuration uses the standard ASP.NET Core providers: `appsettings.json`, environment-specific JSON, environment variables and user secrets in Development. Do not store secrets in tracked settings files. Logs use the built-in JSON console provider. `/health` reports process health only; database health probes are not configured yet.
 
+In Development, when `ConnectionStrings:ClaimsDatabase` is configured, the API exposes the approved `GET /api/v1/claims` and `GET /api/v1/claims/{claimId}` operations using the fixed `demo-adjuster` identity and only returns claims assigned to that identity. The demo identity is local-only and cannot be selected by a request. These query routes are not mapped outside Development; production access remains gated on configured authentication and authorization.
+
 ## Current phase
 BE-01 scaffolding and the approved BE-03 persistence scope are in place. Other features remain gated by their relevant approved specifications and feature acceptance criteria.

@@ -1,6 +1,6 @@
 # Backend Implementation Specification
 
-**Status:** The user approved the baseline for BE-01 scaffolding and approved BE-03 Claims Persistence on 2026-12-13. BE-03 approval is limited to the scope and acceptance criteria below; other business features remain gated by their own approved specifications.
+**Status:** The user approved the baseline for BE-01 scaffolding, BE-03 Claims Persistence, and BE-04 Claims Query APIs on 2026-12-13. BE-03/BE-04 approval is limited to the recorded scopes and acceptance criteria; other business features remain gated by their own approved specifications.
 
 ## Technology baseline
 - C# / ASP.NET Core on .NET 10 LTS baseline; verify `dotnet --list-sdks` and install the latest servicing patch before scaffolding.
@@ -53,6 +53,24 @@ The BE-01 scaffold uses the six projects above. Business module folders and pers
 6. Document rows contain metadata and an opaque storage key only. Relational schema contains no document binary/content column.
 7. Local PostgreSQL is defined by Docker Compose with a separate restricted application role; administrator/application credentials are required from an ignored `.env` file, user secrets or environment variables and are absent from tracked settings.
 8. A checked-in initial migration and PostgreSQL integration tests cover aggregate round-trip, relationships, transaction atomicity, precision/time behavior and optimistic concurrency.
+
+## BE-04 Claims Query APIs — approved scope
+
+**Human decision:** On 2026-12-13, the user approved the canonical OpenAPI contract as the baseline, the BE-04 query scope/G4 readiness, and a Development-only demo adjuster identity. Production query routes remain disabled until authentication is configured.
+
+**Operations:** Implement only `GET /claims` (`listClaims`) and `GET /claims/{claimId}` (`getClaim`) exactly as defined in the canonical OpenAPI. Do not change operation, parameter or response definitions. Do not implement claim modifications.
+
+**Acceptance criteria:**
+
+1. `GET /claims` returns `PagedClaims` for claims assigned to the current Development demo adjuster. It supports the contract's search, status, claim type, market, page, page size, sort and direction parameters.
+2. Defaults and bounds match OpenAPI: page 1, page size 20; page >= 1; page size 1–100; sort `reportedAt`, `lastActivityAt` or `claimReference`; direction `asc` or `desc`; search length <= 100; market code length <= 10.
+3. Invalid query values return HTTP 400 using Problem Details. Unknown or unassigned claim IDs return HTTP 404 using Problem Details.
+4. The detail response uses `ClaimDetail` fields supported by persisted data and includes an ETag derived from the aggregate version. Unavailable optional fields are omitted; no synthetic business values are supplied.
+5. List and detail queries are asynchronous, accept cancellation, project only response data, and do not issue per-row follow-up queries. Pagination uses stable ordering with claim ID as a tie-breaker.
+6. In non-Development environments, these operations are not mapped until an authenticated current-adjuster context is configured. The Development demo identity is never accepted from request input.
+7. Integration tests cover assigned-claim scope, search, filters, sorting, pagination, invalid parameters, missing/unassigned IDs, detail schema and ETag.
+
+**Proposed implementation assumptions (not new contract definitions):** `search` performs a case-insensitive partial match on claim reference. `lastActivityAt` is the latest persisted status-event or communication timestamp, falling back to `reportedAt`; document rows have no activity timestamp. Exposure output uses the newest snapshot and omits unapproved `outstandingAmount` and undefined `isStale`. The current domain has no loss date, and claimant cardinality is unresolved, so those optional detail fields are omitted.
 
 **Proposed implementation assumption:** `numeric(28,8)` is a storage capacity choice; it does not define currency rounding or exposure formulas. Claim-reference uniqueness remains unconfigured until its scope is decided.
 
