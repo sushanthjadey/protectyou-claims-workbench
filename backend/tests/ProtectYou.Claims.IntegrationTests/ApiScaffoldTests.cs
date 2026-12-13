@@ -41,7 +41,11 @@ public sealed class ApiScaffoldTests : IClassFixture<WebApplicationFactory<Progr
         using var response = await _client.GetAsync("/swagger/index.html");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("swagger", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "swagger",
+            await response.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     /// <summary>Confirms that unmatched routes return a correlated Problem Details response.</summary>

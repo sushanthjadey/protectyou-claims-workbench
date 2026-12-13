@@ -9,8 +9,8 @@ builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
     {
-        context.ProblemDetails.Extensions["traceId"] =
-            Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+        context.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id
+            ?? context.HttpContext.TraceIdentifier;
     };
 });
 builder.Services.AddHealthChecks();

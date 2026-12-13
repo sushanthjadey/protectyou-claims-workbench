@@ -1,0 +1,8 @@
+/.agents/skills/graphify/
+/.agents/skills/visualize/
+/.agents/skills/design-taste-frontend/
+/.agents/skills/impeccable/
+skills-lock.json
+.taste-skill/
+src/graphify-out/
+graphify-out/

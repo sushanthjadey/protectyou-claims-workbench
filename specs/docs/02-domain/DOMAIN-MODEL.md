@@ -1,6 +1,6 @@
 # Domain Model
 
-**Status:** Initial conceptual model; validate field semantics with the product owner.
+**Status:** Approved by the user on 2026-12-13 as the BE-02 domain baseline. Items explicitly marked for confirmation remain open and are not encoded as rules.
 
 ## Aggregate candidates
 

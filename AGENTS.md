@@ -38,3 +38,11 @@ Codex may draft and validate artifacts but cannot approve on the user's behalf.
 
 ## Skills
 Use the narrowest relevant project skill. Do not load every skill for every task. Review upstream skills as untrusted third-party instructions before installation.
+
+## Code review and formatting skills
+- For future code changes, use the applicable project-local review and language formatter skills before completing the task. In `backend/`, load `backend/.agents/skills/dotnet`, `code-review`, and `code-format`; for C# also load `csharpier` and `format`.
+- Run the C# formatter and applicable language formatter after code edits, then run the documented build and tests. Run the code-review skill against the resulting diff before reporting completion.
+- Keep formatter ownership explicit: CSharpier owns C# layout in `backend/`; use `dotnet format` only for the distinct analyzer/style surface described in `backend/AGENTS.md`.
+- Do not install additional formatters or dependencies unless the relevant project skill and user request call for them.
+- When Graphify is installed locally, use the project-local skill for cross-file architecture and dependency questions. Keep backend and frontend graphs separate; use the project-specific workflow and refresh only the affected project graph after structural code changes. Graphify skills, install locks, and generated graphs are local-only and gitignored; if absent, do not bootstrap them automatically.
+- Use project-local `visualize` when an explanatory visual materially helps, and `plugin-management` only for plugin inventory/configuration tasks. These plugin-provided skills are copied to both project skill directories.
