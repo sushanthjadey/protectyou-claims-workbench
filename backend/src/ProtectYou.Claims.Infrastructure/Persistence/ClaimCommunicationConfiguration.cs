@@ -26,10 +26,18 @@ internal sealed class ClaimCommunicationConfiguration : IEntityTypeConfiguration
             .HasColumnName("direction")
             .HasMaxLength(16);
         builder.Property(item => item.Channel).HasColumnType("text");
+        builder.Property(item => item.RepairerReference).HasColumnName("repairer_reference");
+        builder.Property(item => item.Subject).HasColumnName("subject").HasMaxLength(200);
+        builder.Property(item => item.Summary).HasColumnName("summary").HasMaxLength(5000);
         builder
             .Property(item => item.OccurredAt)
             .HasColumnName("occurred_at")
             .HasColumnType("timestamp with time zone");
+        builder
+            .Property(item => item.RecordedAt)
+            .HasColumnName("recorded_at")
+            .HasColumnType("timestamp with time zone");
+        builder.Property(item => item.RecordedBy).HasColumnName("recorded_by");
         builder.Property(item => item.RepairerId).HasColumnName("repairer_id");
         builder
             .HasOne<Repairer>()

@@ -1297,6 +1297,24 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
         return await queries.GetAsync(adjusterId);
     }
 
+    /// <summary>Returns persisted claim version and communication count for a test claim.</summary>
+    public async Task<(int Version, int CommunicationCount)> GetCommunicationStateAsync(
+        ClaimId claimId
+    )
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
+        var version = await db
+            .Claims.AsNoTracking()
+            .Where(item => item.Id == claimId)
+            .Select(item => item.Version)
+            .SingleAsync();
+        var count = await db
+            .ClaimCommunications.AsNoTracking()
+            .CountAsync(item => item.ClaimId == claimId);
+        return (version, count);
+    }
+
     /// <summary>Creates a development API host with test-controlled private storage.</summary>
     public WebApplicationFactory<Program> CreateFactoryWithStorage(IPrivateDocumentStorage storage)
     {

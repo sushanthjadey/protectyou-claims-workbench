@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ProtectYou.Claims.Application.Claims.Communications;
 using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Application.Documents;
@@ -22,6 +23,7 @@ public static class ClaimsPersistenceServiceCollectionExtensions
         services.AddDbContext<ClaimsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IClaimsQueryService, ClaimsQueryService>();
         services.AddScoped<IClaimLifecycleService, ClaimsLifecycleService>();
+        services.AddScoped<IClaimCommunicationService, ClaimCommunicationService>();
         services.AddScoped<IWorkbenchSummaryQueryService, WorkbenchSummaryQueryService>();
         services.AddScoped<IClaimDocumentService, ClaimDocumentService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);

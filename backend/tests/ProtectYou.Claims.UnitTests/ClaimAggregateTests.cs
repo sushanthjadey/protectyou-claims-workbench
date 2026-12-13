@@ -212,7 +212,12 @@ public sealed class ClaimAggregateTests
             CommunicationDirection.Outbound,
             "Email",
             UtcInstant,
-            repairerId
+            repairerId,
+            "repairer-123",
+            "Estimate",
+            "Discussed repair estimate.",
+            UtcInstant,
+            "adjuster-1"
         );
         var currency = new CurrencyCode("USD");
         var snapshot = new ExposureSnapshot(
@@ -359,10 +364,53 @@ public sealed class ClaimAggregateTests
                 claimId,
                 (CommunicationDirection)99,
                 "Email",
-                UtcInstant
+                UtcInstant,
+                null,
+                null,
+                null,
+                "Summary",
+                UtcInstant,
+                "adjuster-1"
             )
         );
     }
+
+    /// <summary>Enforces the canonical summary limit and validates recorded metadata.</summary>
+    [Fact]
+    public void ClaimCommunication_RejectsInvalidSummaryAndRecordingMetadata()
+    {
+        var claimId = new ClaimId(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+
+        Assert.Throws<ArgumentException>(() =>
+            CreateCommunication(claimId, " ", UtcInstant, "adjuster-1")
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            CreateCommunication(claimId, new string('x', 5001), UtcInstant, "adjuster-1")
+        );
+        Assert.Throws<ArgumentException>(() =>
+            CreateCommunication(claimId, "A valid summary", UtcInstant, " ")
+        );
+    }
+
+    private static ClaimCommunication CreateCommunication(
+        ClaimId claimId,
+        string summary,
+        DateTimeOffset recordedAt,
+        string recordedBy
+    ) =>
+        new(
+            Guid.NewGuid(),
+            claimId,
+            CommunicationDirection.Inbound,
+            "phone",
+            UtcInstant,
+            null,
+            null,
+            null,
+            summary,
+            recordedAt,
+            recordedBy
+        );
 
     /// <summary>Requires reserve, paid and recovery amounts in one currency.</summary>
     [Fact]

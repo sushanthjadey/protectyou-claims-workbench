@@ -127,9 +127,33 @@ namespace ProtectYou.Claims.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recorded_by");
+
                     b.Property<Guid?>("RepairerId")
                         .HasColumnType("uuid")
                         .HasColumnName("repairer_id");
+
+                    b.Property<string>("RepairerReference")
+                        .HasColumnType("text")
+                        .HasColumnName("repairer_reference");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("summary");
 
                     b.HasKey("Id");
 

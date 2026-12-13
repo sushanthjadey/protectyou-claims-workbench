@@ -66,7 +66,12 @@ public sealed class ClaimsPersistenceTests
                 CommunicationDirection.Outbound,
                 "portal",
                 DateTimeOffset.Parse("2026-12-13T11:15:00+00:00"),
-                repairer.Id
+                repairer.Id,
+                "partner-42",
+                "Repair review",
+                "Repairer confirmed an inspection date.",
+                DateTimeOffset.Parse("2026-12-13T11:20:00+00:00"),
+                "adjuster-1"
             ),
             expectedVersion: 5
         );
