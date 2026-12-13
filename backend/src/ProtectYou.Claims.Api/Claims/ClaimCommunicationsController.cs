@@ -25,6 +25,7 @@ public sealed class ClaimCommunicationsController(IClaimCommunicationService com
     /// <summary>Records an interaction; it does not send a message.</summary>
     [HttpPost(Name = "createClaimCommunication")]
     [Consumes("application/json")]
+    [RequestSizeLimit(64 * 1024)]
     [ProducesResponseType<ClaimCommunicationResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         Guid claimId,
