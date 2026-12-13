@@ -20,6 +20,7 @@ public static class ClaimsPersistenceServiceCollectionExtensions
         services.AddDbContext<ClaimsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IClaimsQueryService, ClaimsQueryService>();
         services.AddScoped<IClaimLifecycleService, ClaimsLifecycleService>();
+        services.AddScoped<IWorkbenchSummaryQueryService, WorkbenchSummaryQueryService>();
         return services;
     }
 }

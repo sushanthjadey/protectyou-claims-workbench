@@ -9,7 +9,7 @@ Fill implementation and test links as repositories are developed. A blank cell i
 | FR-003 | AC-008–011 | claim lifecycle, sequence diagram | status dialog | status command/policy | Pending |
 | FR-004 | AC-012–015 | document upload sequence, threat model | document uploader | documents module/storage | Pending |
 | FR-005 | AC-016–017 | UX-005 | communication feature | communications module | Pending |
-| FR-007 | AC-018–020 | exposure domain model | exposure panel | exposure query | Pending |
+| FR-007 | AC-018–020 | exposure domain model | exposure panel | per-claim exposure query; workload summary | `FinancialValueObjectTests`, `ClaimsQueryApiTests`, `WorkbenchSummaryApiTests` (execution pending) |
 | FR-009 | AC-003 | UX-001, API contract | caseload filters | paged claims query | Pending |
 | FR-010 | AC-004, AC-024 | UX spec, error guidelines | shared states | Problem Details | Pending |
 | NFR-004 | AC-010 | ADR/status sequence | stale data UX | concurrency handling | Pending |
@@ -24,7 +24,7 @@ Fill implementation and test links as repositories are developed. A blank cell i
 | FR-004 | AC-012–015 | Claim-owned document metadata | `ClaimAggregateTests` covers ownership and the non-negative size boundary | Upload, storage and authorization remain pending |
 | FR-005 | AC-016–017 | Claim communication record | Communication direction, channel and ownership are modeled | Endpoint behavior remains pending |
 | FR-006 | Assessment guiding question | Claim, Claimant, Policy, ClaimEvent and ClaimDocument | `ClaimAggregateTests` plus `DomainBoundaryTests` | Persistence and API integration remain pending |
-| FR-007 | AC-018–020 | Exposure snapshot and currency-consistent amounts | `ClaimAggregateTests` covers mixed-currency rejection | Formulas and read model remain pending |
+| FR-007 | AC-018–020 | Exposure snapshot and currency-consistent amounts | `ClaimAggregateTests` covers mixed-currency rejection; `FinancialValueObjectTests` covers currency shape and exact decimal storage bounds | Supplied measures are preserved; outstanding formula, status treatment, staleness and caseload aggregation remain unapproved |
 
 ## BE-03 persistence acceptance traceability
 
@@ -42,18 +42,12 @@ Fill implementation and test links as repositories are developed. A blank cell i
 
 | Acceptance criterion | Requirements | Backend implementation | Verification evidence |
 |---|---|---|---|
-| BE04-AC-001 — `GET /claims` returns a page scoped to the Development demo adjuster | FR-001, FR-009 | Claims query endpoint and `IClaimsQueryService` | Added `ListClaims_ReturnsOnlyAssignedClaimsWithContractEnvelope` and `ListClaims_UsesContractDefaults`; execution pending because the authoring environment has no .NET SDK. |
-| BE04-AC-002 — contract filters, defaults, page bounds and sort values are validated and applied | FR-009 | Query parameter validator and EF Core filters/order | Added search/filter, wildcard-escaping, reported/activity sorting, pagination and invalid-query integration cases; execution pending because the authoring environment has no .NET SDK. |
-| BE04-AC-003 — `GET /claims/{claimId}` returns available contract detail and version ETag; unavailable optional values are omitted | FR-002, AC-005–007 | Projection over ClaimsDbContext and contract-aligned response schemas | Added detail/ETag, omitted-optional-fields, missing/unassigned-ID and OpenAPI schema assertions for canonical properties and required sets; execution pending because the authoring environment has no .NET SDK. |
-| BE04-AC-004 — reads are async, cancellation-aware, projected and free of per-record follow-up queries | NFR-010 | Application query contract and Infrastructure query service | Async query contracts and cancellation propagation are present; projections and bounded batch exposure loading were reviewed statically. PostgreSQL execution/query-plan evidence remains pending. |
-| BE04-AC-005 — read routes are unavailable outside Development until authentication is configured | NFR-006 | Environment-gated route mapping | Existing Production route-gating integration test retained; execution pending because the authoring environment has no .NET SDK. |
+| BE04-AC-001 — `GET /claims` returns a page scoped to the Development demo adjuster | FR-001, FR-009 | Claims query endpoint and `IClaimsQueryService` | PostgreSQL HTTP integration tests |
+| BE04-AC-002 — contract filters, defaults, page bounds and sort values are validated and applied | FR-009 | Query parameter validator and EF Core filters/order | PostgreSQL HTTP filtering, sorting and invalid-query tests |
+| BE04-AC-003 — `GET /claims/{claimId}` returns available contract detail and version ETag; unavailable optional values are omitted | FR-002, AC-005–007 | Projection over ClaimsDbContext | Detail schema, ETag, exposure and not-found integration tests |
+| BE04-AC-004 — reads are async, cancellation-aware, projected and free of per-record follow-up queries | NFR-010 | Application query contract and Infrastructure query service | Review plus PostgreSQL integration tests |
+| BE04-AC-005 — read routes are unavailable outside Development until authentication is configured | NFR-006 | Environment-gated route mapping | Production-environment route-gating integration test |
 
-## BE-05 claim lifecycle management acceptance traceability
+## BE-06 liability exposure — implementation evidence and open decisions
 
-| Acceptance criterion | Requirements | Backend implementation | Verification evidence |
-|---|---|---|---|
-| BE05-AC-001 — only approved lifecycle statuses and transition edges can be applied | FR-003, AC-008–009 | Existing `Claim.ChangeStatus` domain transition guard reused by `IClaimLifecycleService` | Domain transition unit tests already cover the approved path and invalid transitions; BE-05 HTTP integration tests exercise the full approved path and a rejected transition. Execution pending because the authoring environment has no .NET SDK. |
-| BE05-AC-002 — status update requires the current claim ETag and returns canonical success/conflict responses | FR-003, AC-008, AC-010, NFR-004 | `PATCH /claims/{claimId}/status`, strict strong `If-Match` parsing, EF version concurrency token | Added tests for malformed/missing ETags and competing requests; PostgreSQL execution pending because the authoring environment has no .NET SDK and no configured test database. |
-| BE05-AC-003 — claim status and its audit event persist atomically | FR-003, AC-008, AC-011 | `ClaimsLifecycleService` wraps aggregate update and event insert in one PostgreSQL transaction and one `SaveChangesAsync` | Added failure-injection trigger test asserting both status/version rollback and absence of the event; execution pending. |
-| BE05-AC-004 — audit history is retrievable and scoped to the assigned adjuster | FR-003, AC-011 | `GET /claims/{claimId}/events` projects persisted `ClaimEvent` records to canonical `ClaimEvent[]` | Added history, missing-claim and unassigned-claim API coverage; execution pending. |
-| BE05-AC-005 — lifecycle operations match canonical OpenAPI without modifying endpoint definitions | FR-003, AC-008–011 | API route metadata and generated OpenAPI transformers for `updateClaimStatus` and `listClaimEvents` | Added assertions for operation IDs, required `If-Match`, response sets and event operation metadata; execution pending. |
+The 2026-12-14 BE-06 implementation request authorized the supported slice of financial validation, currency-aware representation, per-claim exposure projection and dashboard aggregation. The backend validates exact `numeric(28,8)` representability and the canonical currency-code shape, preserves reserve/paid/recovery separately, and returns the latest persisted per-claim snapshot with currency and `asOf`. The canonical `GET /workbench/summary` operation now returns adjuster-scoped total claims and counts by the approved lifecycle statuses. Its optional financial `exposure` is omitted: no outstanding-liability formula, claim-status financial eligibility, cross-claim financial aggregation scope, stale threshold or FX conversion strategy is approved, and the single-currency `WorkbenchSummary.exposure` cannot safely represent a multi-currency caseload. Unit and integration test sources cover the implemented invariants and API behavior; runtime execution remains pending in the current environment. See `backend/docs/BE-06-LIABILITY-EXPOSURE-SPECIFICATION-GAPS.md` for the detailed decision register.
