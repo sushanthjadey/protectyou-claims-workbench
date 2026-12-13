@@ -1,16 +1,16 @@
 # Claim Lifecycle
 
-**Status:** Proposed lifecycle for review. The assessment does not prescribe status values or transition rules.
+**Status:** Approved by the user on 2026-12-13 as the BE-02 lifecycle baseline. The candidate statuses and transition table are approved; separately unspecified reopening and exceptional paths remain out of scope.
 
-## Candidate statuses
+## Approved status baseline
 
 `Reported` → `UnderReview` → `AwaitingInformation` → `Approved` / `Declined` → `Settled` → `Closed`
 
-The above is illustrative only. Reopening, withdrawal, cancellation, partial settlement, litigation and other real claims states are not defined by the assessment and are not silently included.
+These status names and listed transitions are approved for BE-02. Reopening, withdrawal, cancellation, partial settlement, litigation and other states are not included.
 
-## Candidate transition table
+## Approved transition table
 
-| From | To | Preconditions (proposed) |
+| From | To | Preconditions |
 |---|---|---|
 | Reported | UnderReview | Claim has minimum data and an assigned adjuster |
 | UnderReview | AwaitingInformation | Missing information is documented |
@@ -29,6 +29,8 @@ The above is illustrative only. Reopening, withdrawal, cancellation, partial set
 - Make state update and event creation atomic.
 - Return a conflict when the client version is stale.
 
-## Approval required
+## Open questions not resolved by this approval
 
-Product owner must approve status names, allowed transitions, required fields, reopen rules, and whether approval/decline is in scope for the timed assessment.
+- The exact fields that constitute minimum data for review remain unspecified. BE-02 requires the approved core claim identity, type, market, loss details and reported timestamp at construction, but does not model any additional completeness checklist.
+- Settlement conditions and closure checks remain outside the domain model until their predicates are defined.
+- Reopening, withdrawal, cancellation, partial settlement and litigation remain out of scope.

@@ -11,8 +11,8 @@ public sealed class DomainBoundaryTests
     {
         var referencedAssemblies = typeof(AssemblyMarker).Assembly.GetReferencedAssemblies();
 
-        Assert.DoesNotContain(
-            referencedAssemblies,
-            assembly => assembly.Name == "ProtectYou.Claims.Infrastructure");
+        Assert.DoesNotContain(referencedAssemblies, assembly =>
+            assembly.Name == "ProtectYou.Claims.Infrastructure"
+        );
     }
 }

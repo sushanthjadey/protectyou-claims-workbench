@@ -37,5 +37,20 @@
 - Security/dependency/secret scans pass or have documented approved waivers.
 - No unresolved critical/high finding without explicit risk acceptance.
 
+## Review and formatter ownership
+- For .NET work, use the project-local `dotnet` routing skill and `code-review` skill. Use `csharpier` for C# layout and `format` for SDK analyzer/style diagnostics.
+- CSharpier is the sole owner of C# layout/whitespace. Run `dotnet csharpier check .` after C# changes; apply `dotnet csharpier format .` only when formatting the authorized diff.
+- Use `dotnet format style ProtectYou.Claims.sln --verify-no-changes --no-restore` for SDK code-style diagnostics. Do not run `dotnet format whitespace` over C# files owned by CSharpier.
+- Use `code-format` for non-C# files only when a formatter is already declared by that project; do not add a second formatter or package implicitly.
+- After code edits, run the formatter checks, build, relevant unit/integration tests, and code-review workflow. Record exact commands and results in the AI Working Journal.
+
+## Graphify
+- When installed locally, use `.agents/skills/graphify/SKILL.md` and `PROJECT-WORKFLOW.md` for cross-file codebase questions and impact analysis. These Graphify files are gitignored; if absent, do not bootstrap automatically.
+- Keep this graph scoped to `src` code. From the backend root, build/update with `graphify src --no-viz`, then run `graphify cluster-only src --no-viz`; query using `graphify query "<question>" --graph src/graphify-out/graph.json`.
+- Do not include specification documents or call Graphify hooks, MCP, hosted services, or external graph databases unless separately authorized.
+
+## Plugin-provided skills
+- Use `.agents/skills/visualize` when an explanatory visual materially improves the answer; use `.agents/skills/plugin-management` only for plugin inventory or configuration tasks.
+
 ## Current phase
 Do not create a .NET solution, projects, controllers, entities or migrations until G0–G4 are approved.
