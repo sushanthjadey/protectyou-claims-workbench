@@ -1,0 +1,64 @@
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: #fff;
+}
+
+.alert > py-icon {
+  margin-top: 1px;
+}
+
+.alert__content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.alert__content strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.alert__message {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alert--info {
+  border-color: #c8ddda;
+  background: #f1f8f7;
+}
+
+.alert--info > py-icon,
+.alert--success > py-icon {
+  color: #23655c;
+}
+
+.alert--success {
+  border-color: #c8e1d5;
+  background: #f1f8f3;
+}
+
+.alert--warning {
+  border-color: #ead7a8;
+  background: #fcf7e9;
+}
+
+.alert--warning > py-icon {
+  color: #75520b;
+}
+
+.alert--error {
+  border-color: #e8caca;
+  background: #fcf2f2;
+}
+
+.alert--error > py-icon {
+  color: #843b3b;
+}

@@ -1,0 +1,6 @@
+<section class="error-state" role="alert">
+  <span class="error-state__icon"><py-icon name="shield" /></span>
+  <h2>{{ title() }}</h2>
+  <p>{{ description() }}</p>
+  <button class="button button--secondary" type="button" (click)="retry.emit()">Try again</button>
+</section>

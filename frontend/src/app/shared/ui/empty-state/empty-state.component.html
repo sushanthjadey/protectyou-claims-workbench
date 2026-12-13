@@ -1,0 +1,6 @@
+<section class="empty-state" aria-labelledby="empty-state-title">
+  <span class="empty-state__icon"><py-icon [name]="icon()" /></span>
+  <h2 id="empty-state-title">{{ title() }}</h2>
+  <p>{{ description() }}</p>
+  <div class="empty-state__actions"><ng-content select="[empty-actions]" /></div>
+</section>

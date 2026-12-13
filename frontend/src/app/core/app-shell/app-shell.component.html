@@ -1,0 +1,75 @@
+<div class="app-shell">
+  <aside class="sidebar" [class.sidebar--open]="navigationOpen()" aria-label="Primary navigation">
+    <a
+      class="brand"
+      routerLink="/workbench"
+      (click)="closeNavigation()"
+      aria-label="Claims Workbench home"
+    >
+      <span class="brand__mark" aria-hidden="true"><py-icon name="file-check" /></span>
+      <span class="brand__name">Claims<span>Workbench</span></span>
+    </a>
+
+    <div class="sidebar__section-label">Workspace</div>
+    <nav id="primary-navigation" class="primary-nav" aria-label="Workspace">
+      <a
+        class="primary-nav__link"
+        routerLink="/workbench"
+        routerLinkActive="primary-nav__link--active"
+        ariaCurrentWhenActive="page"
+        (click)="closeNavigation()"
+      >
+        <py-icon name="briefcase" />
+        <span>My caseload</span>
+      </a>
+    </nav>
+
+    <div class="sidebar__footer">
+      <span class="environment-label"
+        ><span class="environment-label__dot"></span>Local development</span
+      >
+      <div class="profile">
+        <span class="profile__avatar" aria-hidden="true">DA</span>
+        <span class="profile__copy"
+          ><strong>Demo adjuster</strong><small>Development profile</small></span
+        >
+        <span class="profile__status" aria-label="Development identity"></span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <button
+        class="icon-button navigation-toggle"
+        type="button"
+        (click)="toggleNavigation()"
+        [attr.aria-expanded]="navigationOpen()"
+        aria-controls="primary-navigation"
+        [attr.aria-label]="navigationOpen() ? 'Close navigation' : 'Open navigation'"
+      >
+        <py-icon [name]="navigationOpen() ? 'close' : 'menu'" />
+      </button>
+      <div class="topbar__context">
+        <span class="topbar__product">Claims operations</span>
+        <span class="topbar__separator" aria-hidden="true">/</span>
+        <span class="topbar__environment">Local workspace</span>
+      </div>
+      <div class="topbar__right">
+        <span class="secure-context"><py-icon name="shield" /> Private claim workspace</span>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-frame" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+  @if (navigationOpen()) {
+    <button
+      class="navigation-scrim"
+      type="button"
+      (click)="closeNavigation()"
+      aria-label="Close navigation"
+    ></button>
+  }
+</div>
