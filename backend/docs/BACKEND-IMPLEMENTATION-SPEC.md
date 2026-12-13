@@ -85,3 +85,23 @@ Domain transition tests, application transaction tests, PostgreSQL integration t
 
 ## Not included
 No claims business endpoints, entities, repositories, persistence configuration or migrations are included in BE-01. The API project contains host setup, OpenAPI/Swagger UI, health checks and exception handling only.
+
+
+## BE-05 Claim Lifecycle Management — approved implementation scope
+
+**Human implementation approval:** On 2026-12-13, the user explicitly requested BE-05 implementation with the scope and test cases recorded in this section. The transition graph and candidate states remain governed by the approved `specs/docs/02-domain/CLAIM-LIFECYCLE.md`; API shapes remain governed by `specs/docs/06-api/openapi.yaml`. No canonical endpoint or schema changes are authorized by this implementation task.
+
+**Operations:** Implement only the existing canonical `PATCH /claims/{claimId}/status` (`updateClaimStatus`) and `GET /claims/{claimId}/events` (`listClaimEvents`) operations. Do not add status values, operations, request fields or response fields.
+
+**Acceptance criteria:**
+
+1. The status command accepts only the seven approved lifecycle states and transition edges in the claim lifecycle specification. Existing domain invariants remain centralized in `Claim.ChangeStatus`.
+2. `PATCH /claims/{claimId}/status` requires the current strong version ETag in `If-Match`, accepts the canonical `UpdateClaimStatusRequest`, returns `ClaimDetail` plus a new ETag on success, returns `409` for a domain transition conflict and `412` for a stale version. Missing or out-of-scope claims return a safe `404` Problem Details response under the operation's default error response.
+3. `GET /claims/{claimId}/events` returns the canonical `ClaimEvent[]` representation in ascending event-time order and does not expose events for claims outside the current adjuster's assignment. The authorization check and event projection share a repeatable-read snapshot so reassignment cannot race the history read.
+4. The current Development demo adjuster identity is the actor context for local synthetic-data use only. Both lifecycle routes are mapped only in Development when the database connection is configured; they are not production authentication.
+5. A status change and its `ClaimEvent` are saved in one explicit PostgreSQL transaction. The claim version is the EF Core optimistic-concurrency token; concurrent stale writes return `412` and cannot create duplicate status events.
+6. Integration tests cover the complete approved transition path, invalid transitions, missing/out-of-scope claims, concurrent writes, failed event persistence/rollback, event history and OpenAPI response/header shapes.
+
+**Explicitly unresolved lifecycle preconditions:** The approved lifecycle document does not define a separate minimum-data checklist beyond the already required core claim fields, nor the predicates/evidence for assessment decision recording, settlement conditions or closure checks. BE-05 must not invent those fields or predicates. Existing domain reason requirements for `AwaitingInformation`, `Declined` and information-received transitions remain in force.
+
+**Verification note:** Implementation and test source are added, but runtime build/formatter/integration evidence must be recorded only after executing the commands in an environment with the pinned .NET 10 SDK and a dedicated PostgreSQL test database.

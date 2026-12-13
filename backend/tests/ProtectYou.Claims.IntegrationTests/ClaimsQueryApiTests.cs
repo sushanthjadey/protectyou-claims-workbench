@@ -567,7 +567,9 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             itemSchema.EnumerateObject().Select(property => property.Name).Order().ToArray()
         );
         Assert.Equal(
-            new[] { "claimId", "claimReference", "claimType", "status", "marketCode" },
+            new[] { "claimId", "claimReference", "claimType", "status", "marketCode" }
+                .Order()
+                .ToArray(),
             document
                 .RootElement.GetProperty("components")
                 .GetProperty("schemas")
@@ -578,13 +580,7 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
                 .Order()
                 .ToArray()
         );
-        var exposureDefinition = itemSchema.GetProperty("exposure");
-        var exposureSchema = exposureDefinition.TryGetProperty("$ref", out var exposureReference)
-            ? document
-                .RootElement.GetProperty("components")
-                .GetProperty("schemas")
-                .GetProperty(exposureReference.GetString()!.Split('/').Last())
-            : exposureDefinition;
+        var exposureSchema = ResolveSchemaDefinition(itemSchema.GetProperty("exposure"), document);
         var exposureProperties = exposureSchema.GetProperty("properties");
         Assert.Equal(
             new[]
@@ -652,7 +648,9 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             detailProperties.EnumerateObject().Select(property => property.Name).Order().ToArray()
         );
         Assert.Equal(
-            new[] { "claimId", "claimReference", "claimType", "status", "marketCode" },
+            new[] { "claimId", "claimReference", "claimType", "status", "marketCode" }
+                .Order()
+                .ToArray(),
             document
                 .RootElement.GetProperty("components")
                 .GetProperty("schemas")
@@ -680,13 +678,10 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
                 .GetProperty("type")
                 .GetString()
         );
-        var claimantDefinition = detailProperties.GetProperty("claimant");
-        var claimantSchema = claimantDefinition.TryGetProperty("$ref", out var claimantReference)
-            ? document
-                .RootElement.GetProperty("components")
-                .GetProperty("schemas")
-                .GetProperty(claimantReference.GetString()!.Split('/').Last())
-            : claimantDefinition;
+        var claimantSchema = ResolveSchemaDefinition(
+            detailProperties.GetProperty("claimant"),
+            document
+        );
         Assert.True(
             claimantSchema.GetProperty("properties").TryGetProperty("displayName", out _)
         );
@@ -750,6 +745,32 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             .GetProperty("additionalProperties");
         Assert.Equal("array", errorValues.GetProperty("type").GetString());
         Assert.Equal("string", errorValues.GetProperty("items").GetProperty("type").GetString());
+    }
+
+    private static JsonElement ResolveSchemaDefinition(JsonElement schema, JsonDocument document)
+    {
+        JsonElement reference;
+        if (schema.TryGetProperty("$ref", out var directReference))
+        {
+            reference = directReference;
+        }
+        else if (schema.TryGetProperty("oneOf", out var alternatives))
+        {
+            reference = alternatives
+                .EnumerateArray()
+                .Single(alternative => alternative.TryGetProperty("$ref", out _))
+                .GetProperty("$ref");
+        }
+        else
+        {
+            return schema;
+        }
+
+        var schemaName = reference.GetString()
+            ?? throw new InvalidOperationException("OpenAPI schema reference must have a value.");
+        return document.RootElement.GetProperty("components")
+            .GetProperty("schemas")
+            .GetProperty(schemaName.Split('/').Last());
     }
 
     private sealed record PagedClaimsDto(

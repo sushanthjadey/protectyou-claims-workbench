@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using ProtectYou.Claims.Api.Claims;
+using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Infrastructure.Persistence;
 
@@ -25,7 +26,10 @@ builder.Services.AddOpenApi(options =>
     options.AddOperationTransformer(
         (operation, context, _) =>
         {
-            if (operation.OperationId is "listClaims" or "getClaim")
+            if (
+                operation.OperationId
+                    is "listClaims" or "getClaim" or "updateClaimStatus" or "listClaimEvents"
+            )
             {
                 var document = context.Document;
                 if (document is not null)
@@ -53,16 +57,29 @@ builder.Services.AddOpenApi(options =>
                         document
                     );
 
-                    if (operation.OperationId == "listClaims")
+                    switch (operation.OperationId)
                     {
-                        operation.Responses.Remove("404");
-                    }
-                    else
-                    {
-                        operation.Responses["404"] = new OpenApiResponse
-                        {
-                            Description = "Claim not found",
-                        };
+                        case "listClaims":
+                        case "listClaimEvents":
+                            operation.Responses.Remove("404");
+                            break;
+                        case "getClaim":
+                            operation.Responses["404"] = new OpenApiResponse
+                            {
+                                Description = "Claim not found",
+                            };
+                            break;
+                        case "updateClaimStatus":
+                            operation.Responses.Remove("404");
+                            operation.Responses["409"] = new OpenApiResponse
+                            {
+                                Description = "Invalid business transition",
+                            };
+                            operation.Responses["412"] = new OpenApiResponse
+                            {
+                                Description = "Claim version is stale",
+                            };
+                            break;
                     }
                 }
             }
@@ -107,8 +124,38 @@ builder.Services.AddOpenApi(options =>
                 }
             }
 
+            if (operation.OperationId == "updateClaimStatus")
+            {
+                var ifMatchParameter = operation.Parameters?.OfType<OpenApiParameter>()
+                    .FirstOrDefault(parameter =>
+                        parameter.Name == "If-Match"
+                        && parameter.In == ParameterLocation.Header
+                    );
+
+                if (ifMatchParameter is null)
+                {
+                    operation.Parameters ??= new List<IOpenApiParameter>();
+                    ifMatchParameter = new OpenApiParameter
+                    {
+                        Name = "If-Match",
+                        In = ParameterLocation.Header,
+                        Required = true,
+                        Description = "Strong ETag returned by the claim detail operation.",
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                    };
+                    operation.Parameters.Add(ifMatchParameter);
+                }
+                else
+                {
+                    ifMatchParameter.Required = true;
+                    ifMatchParameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String };
+                    ifMatchParameter.Description =
+                        "Strong ETag returned by the claim detail operation.";
+                }
+            }
+
             if (
-                operation.OperationId == "getClaim"
+                (operation.OperationId is "getClaim" or "updateClaimStatus")
                 && operation.Responses is not null
                 && operation.Responses.TryGetValue("200", out var response)
                 && response is OpenApiResponse openApiResponse
@@ -180,6 +227,7 @@ builder.Services.AddOpenApi(options =>
             SetPropertyFormat(openApiSchema, "reserveAmount", "double");
             SetPropertyFormat(openApiSchema, "paidAmount", "double");
             SetPropertyFormat(openApiSchema, "recoveryAmount", "double");
+            SetPropertyFormat(openApiSchema, "outstandingAmount", null);
             if (
                 openApiSchema.Properties?.TryGetValue("currencyCode", out var currencyCodeSchema)
                     == true
@@ -192,6 +240,25 @@ builder.Services.AddOpenApi(options =>
         else if (responseType == typeof(ClaimantSummaryResponse))
         {
             SetRequiredProperties(openApiSchema);
+        }
+        else if (responseType == typeof(UpdateClaimStatusRequest))
+        {
+            SetRequiredProperties(openApiSchema, "targetStatus");
+            SetPropertyNonNullable(openApiSchema, "targetStatus");
+            SetPropertyNonNullable(openApiSchema, "reason");
+            if (
+                openApiSchema.Properties?.TryGetValue("reason", out var reasonSchema) == true
+                && reasonSchema is OpenApiSchema reason
+            )
+            {
+                reason.MaxLength = 1000;
+            }
+        }
+        else if (responseType == typeof(ClaimEventResponse))
+        {
+            SetRequiredProperties(openApiSchema, "eventId", "eventType", "occurredAt");
+            SetPropertyNonNullable(openApiSchema, "actorDisplay");
+            SetPropertyNonNullable(openApiSchema, "summary");
         }
 
         return Task.CompletedTask;
@@ -320,12 +387,13 @@ if (app.Environment.IsDevelopment())
     if (!string.IsNullOrWhiteSpace(claimsConnectionString))
     {
         app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
+        app.MapClaimsLifecycleEndpoints(ClaimsDemoIdentity.AdjusterId);
     }
 }
 else
 {
     app.Logger.LogWarning(
-        "Claims query endpoints are disabled outside Development until authentication is configured."
+        "Claims query and lifecycle endpoints are disabled outside Development until authentication is configured."
     );
 }
 
