@@ -104,3 +104,30 @@ No claims business endpoints, entities, repositories, persistence configuration 
 **Contract:** The canonical OpenAPI in `../specs/docs/06-api/openapi.yaml` is unchanged. The existing `GET /workbench/summary` operation is implemented as already specified.
 
 **Validation:** Source and tests were reviewed statically. The current execution environment does not expose the .NET SDK or PostgreSQL test connection, so build, formatter and PostgreSQL-backed test execution remain pending on the developer's workstation. No Git commit was created.
+
+## BE-07 claim document management — approved scope
+
+**Human decision:** On 2026-12-14, the user approved the BE-07 implementation and the proposed document-management decisions: a configurable extension/media-type/signature allowlist; a 10 MiB maximum file size; private local storage using server-generated opaque identifiers; `GET /claims/{claimId}/documents/{documentId}` for authorized attachment downloads; and Development-only demo-adjuster access until authentication is configured.
+
+**Operations:** Implement only the canonical `GET /claims/{claimId}/documents`, `POST /claims/{claimId}/documents`, and `GET /claims/{claimId}/documents/{documentId}` operations. The latter is added to canonical OpenAPI. Do not implement document mutation/deletion or claim modifications.
+
+**Acceptance criteria:**
+
+1. Upload validates claim assignment before reading/persisting; unassigned or missing claims do not expose claim/document existence outside the authorized scope.
+2. Upload accepts only configured allowlisted extension and detected content types/signatures. Client MIME is not trusted. Files larger than 10 MiB are rejected with 413; empty and malformed files are rejected with 415 or 400 according to the contract.
+3. Client filenames are display metadata only. Storage paths use generated opaque keys, remain within a configured private root outside web root, and reject traversal-like storage keys.
+4. Metadata persists the claim relationship, display filename, detected media type, byte size, optional description (maximum 500), upload time and uploader. File bytes are not stored in PostgreSQL.
+5. Metadata listing is adjuster-scoped, asynchronous, cancellation-aware and projects only contract fields.
+6. Download checks claim assignment and document ownership using both route IDs, returns 404 for missing or out-of-scope resources, streams as an attachment with a sanitized display filename, `X-Content-Type-Options: nosniff`, and a non-active media type where needed.
+7. If metadata persistence fails after storage write, the stored object is deleted as compensation. Storage write failure creates no metadata. Compensation failure is logged with correlation/document identifiers only and leaves an operationally discoverable orphan.
+8. Errors use the approved Problem Details response without file content, sensitive filename, storage paths or internal exception details in logs/responses.
+9. Upload, listing and download routes are mapped only in Development with the fixed demo adjuster identity until production authentication and object authorization are configured.
+10. Integration/security tests cover upload/list/download, invalid file signatures and spoofing, size limits, traversal-like filenames, assigned/unassigned claim access, missing claim/document, cancellation/failure compensation, safe headers and OpenAPI response schemas.
+
+**Proposed implementation assumption approved for this feature:** The backend allowlist is explicitly configured and fails closed when empty or invalid. The checked-in local configuration permits PDF, PNG and JPEG after extension, configured media type and format signature agree. Malware scanning, quarantine workflow, retention/deletion policy and production object storage remain out of scope and must not be claimed as implemented.
+
+**Contract:** The canonical OpenAPI adds `GET /claims/{claimId}/documents/{documentId}`. Backend mirror must be byte-for-byte synchronized with the approved canonical file. The existing upload and listing definitions remain unchanged.
+
+**API response metadata:** Keep the existing `ClaimDocument` schema; `uploadedAt`, `uploadedBy`, and `description` are populated from persisted data, while storage keys are never exposed.
+
+**Validation:** `dotnet build ProtectYou.Claims.sln --no-restore` succeeded with 0 warnings and 0 errors. `dotnet test ProtectYou.Claims.sln --no-build --no-restore --verbosity quiet` passed 42 unit tests and 41 PostgreSQL integration tests against the running Docker PostgreSQL 17 service. `dotnet csharpier check` passed for the BE-07 C# files; `dotnet format style ProtectYou.Claims.sln --verify-no-changes --no-restore` passed. Migration application was verified by the integration fixture against the existing test database. See the AI Working Journal for exact commands and limits.

@@ -3,14 +3,25 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using ProtectYou.Claims.Api.Claims;
+using ProtectYou.Claims.Api.Documents;
 using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
+using ProtectYou.Claims.Application.Documents;
+using ProtectYou.Claims.Infrastructure.Documents;
 using ProtectYou.Claims.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
+builder.Services.Configure<DocumentUploadOptions>(
+    builder.Configuration.GetSection("Documents:Upload")
+);
+builder.Services.Configure<DocumentStorageOptions>(
+    builder.Configuration.GetSection("Documents:Storage")
+);
+builder.Services.AddSingleton<DocumentUploadValidator>();
+builder.Services.AddSingleton<IPrivateDocumentStorage, LocalPrivateDocumentStorage>();
 
 builder.Services.AddProblemDetails(options =>
 {
@@ -28,11 +39,14 @@ builder.Services.AddOpenApi(options =>
         {
             if (
                 operation.OperationId
-                    is "listClaims"
-                        or "getClaim"
-                        or "updateClaimStatus"
-                        or "listClaimEvents"
-                        or "getWorkbenchSummary"
+                is "listClaims"
+                    or "getClaim"
+                    or "updateClaimStatus"
+                    or "listClaimEvents"
+                    or "getWorkbenchSummary"
+                    or "listClaimDocuments"
+                    or "uploadClaimDocument"
+                    or "downloadClaimDocument"
             )
             {
                 var document = context.Document;
@@ -84,6 +98,43 @@ builder.Services.AddOpenApi(options =>
                                 Description = "Claim version is stale",
                             };
                             break;
+                        case "downloadClaimDocument":
+                            operation.Responses["404"] = new OpenApiResponse
+                            {
+                                Description =
+                                    "Claim or document not found in the current adjuster scope",
+                            };
+                            if (
+                                operation.Responses.TryGetValue("200", out var downloadResponse)
+                                && downloadResponse is OpenApiResponse binaryResponse
+                            )
+                            {
+                                binaryResponse.Headers ??= new Dictionary<string, IOpenApiHeader>();
+                                binaryResponse.Headers["Content-Disposition"] = new OpenApiHeader
+                                {
+                                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                                };
+                                binaryResponse.Headers["X-Content-Type-Options"] = new OpenApiHeader
+                                {
+                                    Schema = new OpenApiSchema
+                                    {
+                                        Type = JsonSchemaType.String,
+                                        Enum = [JsonValue.Create("nosniff")!],
+                                    },
+                                };
+                                binaryResponse.Content = new Dictionary<string, OpenApiMediaType>
+                                {
+                                    ["application/octet-stream"] = new OpenApiMediaType
+                                    {
+                                        Schema = new OpenApiSchema
+                                        {
+                                            Type = JsonSchemaType.String,
+                                            Format = "binary",
+                                        },
+                                    },
+                                };
+                            }
+                            break;
                     }
                 }
             }
@@ -128,12 +179,42 @@ builder.Services.AddOpenApi(options =>
                 }
             }
 
+            if (operation.OperationId == "uploadClaimDocument")
+            {
+                var requestSchema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Object,
+                    Required = new HashSet<string>(["file"], StringComparer.Ordinal),
+                    Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+                    {
+                        ["file"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            Format = "binary",
+                        },
+                        ["description"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            MaxLength = 500,
+                        },
+                    },
+                };
+                operation.RequestBody = new OpenApiRequestBody
+                {
+                    Required = true,
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["multipart/form-data"] = new OpenApiMediaType { Schema = requestSchema },
+                    },
+                };
+            }
+
             if (operation.OperationId == "updateClaimStatus")
             {
-                var ifMatchParameter = operation.Parameters?.OfType<OpenApiParameter>()
+                var ifMatchParameter = operation
+                    .Parameters?.OfType<OpenApiParameter>()
                     .FirstOrDefault(parameter =>
-                        parameter.Name == "If-Match"
-                        && parameter.In == ParameterLocation.Header
+                        parameter.Name == "If-Match" && parameter.In == ParameterLocation.Header
                     );
 
                 if (ifMatchParameter is null)
@@ -177,143 +258,164 @@ builder.Services.AddOpenApi(options =>
         }
     );
 
-    options.AddSchemaTransformer((schema, context, _) =>
-    {
-        if (schema is not OpenApiSchema openApiSchema)
+    options.AddSchemaTransformer(
+        (schema, context, _) =>
         {
+            if (schema is not OpenApiSchema openApiSchema)
+            {
+                return Task.CompletedTask;
+            }
+
+            var responseType = context.JsonTypeInfo.Type;
+            if (responseType == typeof(PagedClaimsResponse))
+            {
+                SetRequiredProperties(openApiSchema, "items", "page", "pageSize", "totalCount");
+                SetPropertyFormat(openApiSchema, "page", null);
+                SetPropertyFormat(openApiSchema, "pageSize", null);
+                SetPropertyFormat(openApiSchema, "totalCount", null);
+            }
+            else if (responseType == typeof(ClaimListItemResponse))
+            {
+                SetRequiredProperties(
+                    openApiSchema,
+                    "claimId",
+                    "claimReference",
+                    "claimType",
+                    "status",
+                    "marketCode"
+                );
+                SetPropertyNonNullable(openApiSchema, "exposure");
+            }
+            else if (responseType == typeof(ClaimDetailResponse))
+            {
+                SetRequiredProperties(
+                    openApiSchema,
+                    "claimId",
+                    "claimReference",
+                    "claimType",
+                    "status",
+                    "marketCode"
+                );
+                SetPropertyNonNullable(openApiSchema, "exposure");
+                SetPropertyNonNullable(openApiSchema, "policyReference");
+                SetPropertyNonNullable(openApiSchema, "lossDate");
+                SetPropertyNonNullable(openApiSchema, "claimant");
+                SetPropertyNonNullable(openApiSchema, "allowedTransitions");
+                SetPropertyNonNullable(openApiSchema, "version");
+                SetPropertyNonNullable(openApiSchema, "description");
+                SetPropertyFormat(openApiSchema, "version", null);
+            }
+            else if (responseType == typeof(ExposureSummaryResponse))
+            {
+                // The canonical ExposureSummary defines all properties as optional. Nullable DTO
+                // properties are non-null when emitted; JsonIgnore omits unavailable values.
+                SetRequiredProperties(openApiSchema);
+                SetPropertyNonNullable(openApiSchema, "currencyCode");
+                SetPropertyNonNullable(openApiSchema, "reserveAmount");
+                SetPropertyNonNullable(openApiSchema, "paidAmount");
+                SetPropertyNonNullable(openApiSchema, "recoveryAmount");
+                SetPropertyNonNullable(openApiSchema, "outstandingAmount");
+                SetPropertyNonNullable(openApiSchema, "asOf");
+                SetPropertyNonNullable(openApiSchema, "isStale");
+                SetPropertyFormat(openApiSchema, "reserveAmount", "double");
+                SetPropertyFormat(openApiSchema, "paidAmount", "double");
+                SetPropertyFormat(openApiSchema, "recoveryAmount", "double");
+                SetPropertyFormat(openApiSchema, "outstandingAmount", null);
+                if (
+                    openApiSchema.Properties?.TryGetValue(
+                        "currencyCode",
+                        out var currencyCodeSchema
+                    ) == true
+                    && currencyCodeSchema is OpenApiSchema currencyCode
+                )
+                {
+                    currencyCode.Pattern = "^[A-Z]{3}$";
+                }
+                if (
+                    openApiSchema.Properties?.TryGetValue(
+                        "outstandingAmount",
+                        out var outstandingAmountSchema
+                    ) == true
+                    && outstandingAmountSchema is OpenApiSchema outstandingAmount
+                )
+                {
+                    outstandingAmount.Description =
+                        "Formula must be approved before this field is computed.";
+                }
+            }
+            else if (responseType == typeof(WorkbenchSummaryResponse))
+            {
+                SetRequiredProperties(openApiSchema, "totalClaims");
+                SetPropertyNonNullable(openApiSchema, "totalClaims");
+                SetPropertyNonNullable(openApiSchema, "countsByStatus");
+                SetPropertyNonNullable(openApiSchema, "exposure");
+                SetPropertyFormat(openApiSchema, "totalClaims", null);
+                if (
+                    openApiSchema.Properties?.TryGetValue("totalClaims", out var totalClaimsSchema)
+                        == true
+                    && totalClaimsSchema is OpenApiSchema totalClaims
+                )
+                {
+                    totalClaims.Minimum = "0";
+                }
+                if (
+                    openApiSchema.Properties?.TryGetValue(
+                        "countsByStatus",
+                        out var countsByStatusSchema
+                    ) == true
+                    && countsByStatusSchema is OpenApiSchema countsByStatus
+                    && countsByStatus.AdditionalProperties is OpenApiSchema countSchema
+                )
+                {
+                    countSchema.Type = JsonSchemaType.Integer;
+                    countSchema.Format = null;
+                    countSchema.Minimum = "0";
+                }
+            }
+            else if (responseType == typeof(ClaimantSummaryResponse))
+            {
+                SetRequiredProperties(openApiSchema);
+            }
+            else if (responseType == typeof(UpdateClaimStatusRequest))
+            {
+                SetRequiredProperties(openApiSchema, "targetStatus");
+                SetPropertyNonNullable(openApiSchema, "targetStatus");
+                SetPropertyNonNullable(openApiSchema, "reason");
+                if (
+                    openApiSchema.Properties?.TryGetValue("reason", out var reasonSchema) == true
+                    && reasonSchema is OpenApiSchema reason
+                )
+                {
+                    reason.MaxLength = 1000;
+                }
+            }
+            else if (responseType == typeof(ClaimEventResponse))
+            {
+                SetRequiredProperties(openApiSchema, "eventId", "eventType", "occurredAt");
+                SetPropertyNonNullable(openApiSchema, "actorDisplay");
+                SetPropertyNonNullable(openApiSchema, "summary");
+            }
+            else if (responseType == typeof(ClaimDocumentResponse))
+            {
+                SetRequiredProperties(
+                    openApiSchema,
+                    "documentId",
+                    "fileName",
+                    "mediaType",
+                    "sizeBytes",
+                    "uploadedAt"
+                );
+                SetPropertyFormat(openApiSchema, "documentId", "uuid");
+                SetPropertyFormat(openApiSchema, "uploadedAt", "date-time");
+                SetPropertyNonNullable(openApiSchema, "fileName");
+                SetPropertyNonNullable(openApiSchema, "mediaType");
+                SetPropertyNonNullable(openApiSchema, "sizeBytes");
+                SetPropertyNonNullable(openApiSchema, "uploadedAt");
+            }
+
             return Task.CompletedTask;
         }
-
-        var responseType = context.JsonTypeInfo.Type;
-        if (responseType == typeof(PagedClaimsResponse))
-        {
-            SetRequiredProperties(openApiSchema, "items", "page", "pageSize", "totalCount");
-            SetPropertyFormat(openApiSchema, "page", null);
-            SetPropertyFormat(openApiSchema, "pageSize", null);
-            SetPropertyFormat(openApiSchema, "totalCount", null);
-        }
-        else if (responseType == typeof(ClaimListItemResponse))
-        {
-            SetRequiredProperties(
-                openApiSchema,
-                "claimId",
-                "claimReference",
-                "claimType",
-                "status",
-                "marketCode"
-            );
-            SetPropertyNonNullable(openApiSchema, "exposure");
-        }
-        else if (responseType == typeof(ClaimDetailResponse))
-        {
-            SetRequiredProperties(
-                openApiSchema,
-                "claimId",
-                "claimReference",
-                "claimType",
-                "status",
-                "marketCode"
-            );
-            SetPropertyNonNullable(openApiSchema, "exposure");
-            SetPropertyNonNullable(openApiSchema, "policyReference");
-            SetPropertyNonNullable(openApiSchema, "lossDate");
-            SetPropertyNonNullable(openApiSchema, "claimant");
-            SetPropertyNonNullable(openApiSchema, "allowedTransitions");
-            SetPropertyNonNullable(openApiSchema, "version");
-            SetPropertyNonNullable(openApiSchema, "description");
-            SetPropertyFormat(openApiSchema, "version", null);
-        }
-        else if (responseType == typeof(ExposureSummaryResponse))
-        {
-            // The canonical ExposureSummary defines all properties as optional. Nullable DTO
-            // properties are non-null when emitted; JsonIgnore omits unavailable values.
-            SetRequiredProperties(openApiSchema);
-            SetPropertyNonNullable(openApiSchema, "currencyCode");
-            SetPropertyNonNullable(openApiSchema, "reserveAmount");
-            SetPropertyNonNullable(openApiSchema, "paidAmount");
-            SetPropertyNonNullable(openApiSchema, "recoveryAmount");
-            SetPropertyNonNullable(openApiSchema, "outstandingAmount");
-            SetPropertyNonNullable(openApiSchema, "asOf");
-            SetPropertyNonNullable(openApiSchema, "isStale");
-            SetPropertyFormat(openApiSchema, "reserveAmount", "double");
-            SetPropertyFormat(openApiSchema, "paidAmount", "double");
-            SetPropertyFormat(openApiSchema, "recoveryAmount", "double");
-            SetPropertyFormat(openApiSchema, "outstandingAmount", null);
-            if (
-                openApiSchema.Properties?.TryGetValue("currencyCode", out var currencyCodeSchema)
-                    == true
-                && currencyCodeSchema is OpenApiSchema currencyCode
-            )
-            {
-                currencyCode.Pattern = "^[A-Z]{3}$";
-            }
-            if (
-                openApiSchema.Properties?.TryGetValue(
-                    "outstandingAmount",
-                    out var outstandingAmountSchema
-                ) == true
-                && outstandingAmountSchema is OpenApiSchema outstandingAmount
-            )
-            {
-                outstandingAmount.Description =
-                    "Formula must be approved before this field is computed.";
-            }
-        }
-        else if (responseType == typeof(WorkbenchSummaryResponse))
-        {
-            SetRequiredProperties(openApiSchema, "totalClaims");
-            SetPropertyNonNullable(openApiSchema, "totalClaims");
-            SetPropertyNonNullable(openApiSchema, "countsByStatus");
-            SetPropertyNonNullable(openApiSchema, "exposure");
-            SetPropertyFormat(openApiSchema, "totalClaims", null);
-            if (
-                openApiSchema.Properties?.TryGetValue("totalClaims", out var totalClaimsSchema)
-                    == true
-                && totalClaimsSchema is OpenApiSchema totalClaims
-            )
-            {
-                totalClaims.Minimum = "0";
-            }
-            if (
-                openApiSchema.Properties?.TryGetValue(
-                    "countsByStatus",
-                    out var countsByStatusSchema
-                ) == true
-                && countsByStatusSchema is OpenApiSchema countsByStatus
-                && countsByStatus.AdditionalProperties is OpenApiSchema countSchema
-            )
-            {
-                countSchema.Type = JsonSchemaType.Integer;
-                countSchema.Format = null;
-                countSchema.Minimum = "0";
-            }
-        }
-        else if (responseType == typeof(ClaimantSummaryResponse))
-        {
-            SetRequiredProperties(openApiSchema);
-        }
-        else if (responseType == typeof(UpdateClaimStatusRequest))
-        {
-            SetRequiredProperties(openApiSchema, "targetStatus");
-            SetPropertyNonNullable(openApiSchema, "targetStatus");
-            SetPropertyNonNullable(openApiSchema, "reason");
-            if (
-                openApiSchema.Properties?.TryGetValue("reason", out var reasonSchema) == true
-                && reasonSchema is OpenApiSchema reason
-            )
-            {
-                reason.MaxLength = 1000;
-            }
-        }
-        else if (responseType == typeof(ClaimEventResponse))
-        {
-            SetRequiredProperties(openApiSchema, "eventId", "eventType", "occurredAt");
-            SetPropertyNonNullable(openApiSchema, "actorDisplay");
-            SetPropertyNonNullable(openApiSchema, "summary");
-        }
-
-        return Task.CompletedTask;
-    });
+    );
 });
 
 static OpenApiSchema CreateProblemDetailsSchema() =>
@@ -322,11 +424,7 @@ static OpenApiSchema CreateProblemDetailsSchema() =>
         Type = JsonSchemaType.Object,
         Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
         {
-            ["type"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.String,
-                Format = "uri-reference",
-            },
+            ["type"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri-reference" },
             ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
             ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
             ["detail"] = new OpenApiSchema { Type = JsonSchemaType.String },
@@ -390,8 +488,7 @@ static void SetPropertyNonNullable(OpenApiSchema parentSchema, string propertyNa
     {
         var nonNullAlternatives = propertySchema
             .OneOf.Where(option =>
-                option is not OpenApiSchema inlineSchema
-                || inlineSchema.Type != JsonSchemaType.Null
+                option is not OpenApiSchema inlineSchema || inlineSchema.Type != JsonSchemaType.Null
             )
             .ToList();
 
@@ -440,14 +537,41 @@ if (app.Environment.IsDevelopment())
         app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
         app.MapClaimsLifecycleEndpoints(ClaimsDemoIdentity.AdjusterId);
         app.MapWorkbenchSummaryEndpoints(ClaimsDemoIdentity.AdjusterId);
+        var storageRoot = builder.Configuration["Documents:Storage:RootPath"];
+        if (string.IsNullOrWhiteSpace(storageRoot))
+        {
+            throw new InvalidOperationException(
+                "Configure Documents:Storage:RootPath outside the web root."
+            );
+        }
+
+        var fullStorageRoot = Path.GetFullPath(storageRoot, app.Environment.ContentRootPath);
+        var fullWebRoot = Path.GetFullPath(
+            app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot")
+        );
+        var relativeToWebRoot = Path.GetRelativePath(fullWebRoot, fullStorageRoot);
+        if (
+            !Path.IsPathRooted(relativeToWebRoot)
+            && relativeToWebRoot != ".."
+            && !relativeToWebRoot.StartsWith(
+                ".." + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            throw new InvalidOperationException("Document storage must be outside wwwroot.");
+        }
+
+        app.MapClaimDocumentEndpoints(ClaimsDemoIdentity.AdjusterId);
     }
 }
 else
 {
-    app.Logger.LogWarning(
-        "Claims query, lifecycle and workbench summary endpoints are disabled outside "
-            + "Development until authentication is configured."
-    );
+    app.Services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Startup")
+        .LogWarning(
+            "Claims, lifecycle, workbench and document endpoints are disabled outside Development until authentication is configured."
+        );
 }
 
 app.MapHealthChecks("/health");

@@ -13,7 +13,7 @@ Coordinate specification-first development across three independent project repo
 7. **Diagrams are deliverables:** update Mermaid sources when architecture, data flow, boundaries, security or deployment changes.
 8. **AI Working Journal is mandatory:** record material prompts, AI proposals, human overrides, reasons, verification and lessons. Never fabricate interactions.
 9. **No invented test evidence:** never claim tests, scans, accessibility checks or rendered diagrams passed unless executed/inspected.
-10. **Current phase:** BE-03 Claims Persistence, BE-04 Claims Query APIs and BE-05 Claim Lifecycle Management are approved for backend implementation within their recorded scopes. BE-04 query and BE-05 lifecycle routes use only the Development demo adjuster and stay unavailable outside Development until authentication is configured. Subsequent features and all Angular work remain gated by their approved specifications and G0–G4 readiness.
+10. **Current phase:** BE-03 Claims Persistence, BE-04 Claims Query APIs, BE-05 Claim Lifecycle Management and BE-07 Claim Document Management are approved for backend implementation within their recorded scopes. BE-04 query, BE-05 lifecycle and BE-07 document routes use only the Development demo adjuster and stay unavailable outside Development until authentication is configured. BE-07 uses a configured extension/media/signature allowlist, a 10 MiB file limit, private generated-key storage and authorized attachment downloads. Other features and all Angular work remain gated by their approved specifications and G0–G4 readiness.
 
 ## Source hierarchy
 1. Uploaded CECI assessment for stated scenario facts and rubric.

@@ -3,8 +3,9 @@ info:
   title: ProtectYou Claims Workbench API
   version: 0.1.0
   description: >
-    Human-approved contract baseline (2026-12-13). BE-04 implements only the existing
-    GET /claims and GET /claims/{claimId} operations; other operations are outside its scope.
+    Human-approved contract baseline (2026-12-13), with the BE-07 document download addition
+    approved on 2026-12-14. BE-04 implements the existing claim list/detail operations; BE-07
+    implements document listing/upload and the approved authorized download operation.
 servers:
   - url: http://localhost:5000/api/v1
     description: Proposed local API URL; confirm actual port during setup.
@@ -153,6 +154,32 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ClaimDocument" }
+        default:
+          $ref: "#/components/responses/Problem"
+  /claims/{claimId}/documents/{documentId}:
+    parameters:
+      - $ref: "#/components/parameters/ClaimId"
+      - name: documentId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Documents]
+      summary: Download a claim document
+      operationId: downloadClaimDocument
+      responses:
+        "200":
+          description: Document content returned as a safe attachment
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, enum: [nosniff] }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404":
+          description: Claim or document not found in the current adjuster scope
         default:
           $ref: "#/components/responses/Problem"
     post:

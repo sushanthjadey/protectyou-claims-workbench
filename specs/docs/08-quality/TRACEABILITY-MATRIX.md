@@ -51,3 +51,19 @@ Fill implementation and test links as repositories are developed. A blank cell i
 ## BE-06 liability exposure — implementation evidence and open decisions
 
 The 2026-12-14 BE-06 implementation request authorized the supported slice of financial validation, currency-aware representation, per-claim exposure projection and dashboard aggregation. The backend validates exact `numeric(28,8)` representability and the canonical currency-code shape, preserves reserve/paid/recovery separately, and returns the latest persisted per-claim snapshot with currency and `asOf`. The canonical `GET /workbench/summary` operation now returns adjuster-scoped total claims and counts by the approved lifecycle statuses. Its optional financial `exposure` is omitted: no outstanding-liability formula, claim-status financial eligibility, cross-claim financial aggregation scope, stale threshold or FX conversion strategy is approved, and the single-currency `WorkbenchSummary.exposure` cannot safely represent a multi-currency caseload. Unit and integration test sources cover the implemented invariants and API behavior; runtime execution remains pending in the current environment. See `backend/docs/BE-06-LIABILITY-EXPOSURE-SPECIFICATION-GAPS.md` for the detailed decision register.
+
+## BE-07 claim document management — approved acceptance traceability
+
+| Acceptance criterion | Requirements | Backend implementation | Verification evidence |
+|---|---|---|---|
+| BE07-AC-001 — assigned-claim scope is checked before upload, list or download | FR-004, AC-021 | Development demo adjuster authorization | PostgreSQL HTTP authorization tests |
+| BE07-AC-002 — configured allowlist and detected signatures reject spoofed/unsupported files; 10 MiB limit enforced | AC-013, NFR-007 | Upload validator and request limits | HTTP invalid-signature, MIME spoof and size boundary tests |
+| BE07-AC-003 — opaque generated storage keys, private root and safe filename handling prevent traversal | AC-015, NFR-007 | Private local storage adapter | Hostile filename and storage containment tests |
+| BE07-AC-004 — metadata is associated with claim and content remains outside database | FR-004, FR-012, AC-012 | Document metadata persistence and claim FK | PostgreSQL upload/list integration tests |
+| BE07-AC-005 — failed metadata save compensates private storage write | AC-014 | Upload orchestration compensation | Failure-injection storage/database tests |
+| BE07-AC-006 — document download verifies claim ownership and emits safe attachment headers | FR-004, AC-015, AC-021 | Canonical authorized download operation | Cross-claim, missing resource and header tests |
+| BE07-AC-007 — operations match canonical OpenAPI and Problem Details format | NFR-002, AC-022 | Provider API and synchronized contract | OpenAPI schema and HTTP error contract tests |
+
+**Approval:** User approved the BE-07 decisions and scope on 2026-12-14. Malware scanning, retention/deletion policy, and production authentication/storage remain open/out of scope.
+
+**Verification:** `dotnet build` passed with 0 warnings/errors; 42 unit and 41 PostgreSQL integration tests passed. Coverage includes file spoof/size rejection, traversal-like display names, private-storage partial-write cleanup, claim-scope enforcement, database-failure compensation, safe download headers and OpenAPI schemas.

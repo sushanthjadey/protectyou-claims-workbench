@@ -10,7 +10,10 @@ public sealed class ClaimDocument
         string storageKey,
         string originalFileName,
         string mediaType,
-        long sizeBytes
+        long sizeBytes,
+        DateTimeOffset uploadedAt,
+        string uploadedBy,
+        string? description = null
     )
     {
         if (id == Guid.Empty)
@@ -22,6 +25,16 @@ public sealed class ClaimDocument
         ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaType);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeBytes);
+        if (uploadedAt.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Upload time must be UTC.", nameof(uploadedAt));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploadedBy);
+        if (description?.Length > 500)
+        {
+            throw new ArgumentOutOfRangeException(nameof(description));
+        }
 
         Id = id;
         ClaimId = claimId;
@@ -29,6 +42,9 @@ public sealed class ClaimDocument
         OriginalFileName = originalFileName;
         MediaType = mediaType;
         SizeBytes = sizeBytes;
+        UploadedAt = uploadedAt;
+        UploadedBy = uploadedBy;
+        Description = description;
     }
 
     /// <summary>The metadata identity.</summary>
@@ -48,4 +64,13 @@ public sealed class ClaimDocument
 
     /// <summary>The content size in bytes.</summary>
     public long SizeBytes { get; }
+
+    /// <summary>The UTC time the document was uploaded.</summary>
+    public DateTimeOffset UploadedAt { get; }
+
+    /// <summary>The trusted identity that uploaded the document.</summary>
+    public string UploadedBy { get; }
+
+    /// <summary>Optional user-provided description.</summary>
+    public string? Description { get; }
 }
