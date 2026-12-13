@@ -3,6 +3,12 @@
 /.agents/skills/design-taste-frontend/
 /.agents/skills/impeccable/
 skills-lock.json
+.tools/
+.npm-cache/
+node_modules/
+dist/
+.angular/
+coverage/
 .taste-skill/
 src/graphify-out/
 graphify-out/

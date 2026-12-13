@@ -1,0 +1,21 @@
+<py-breadcrumbs [items]="breadcrumbs" />
+
+<py-page-header
+  eyebrow="Claims operations"
+  title="My caseload"
+  description="Review and manage the claims assigned to you."
+/>
+
+<section class="caseload-panel" aria-labelledby="caseload-heading">
+  <div class="caseload-panel__heading">
+    <div>
+      <h2 id="caseload-heading">Assigned claims</h2>
+      <p>Your current claims will appear here.</p>
+    </div>
+    <span class="availability"><span aria-hidden="true"></span> Workspace ready</span>
+  </div>
+  <py-empty-state
+    title="No claims to display"
+    description="Claims assigned to your adjuster profile will appear here."
+  />
+</section>

@@ -1,0 +1,12 @@
+.agents/
+.graphifyignore
+AGENTS.md
+.angular/
+.npm-cache/
+.tools/
+coverage/
+dist/
+graphify-out/
+node_modules/
+src/graphify-out/
+skills-lock.json

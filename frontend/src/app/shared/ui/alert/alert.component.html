@@ -1,0 +1,9 @@
+<div class="alert" [class]="'alert alert--' + kind()" [attr.role]="role()" aria-live="polite">
+  <py-icon [name]="icon()" />
+  <div class="alert__content">
+    @if (title()) {
+      <strong>{{ title() }}</strong>
+    }
+    <div class="alert__message"><ng-content /></div>
+  </div>
+</div>

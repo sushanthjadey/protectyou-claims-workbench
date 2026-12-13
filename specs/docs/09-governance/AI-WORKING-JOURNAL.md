@@ -255,3 +255,16 @@
 - **Evidence checked:** `dotnet --version` returned `10.0.405`. `dotnet restore` reported all projects up to date. `dotnet build` succeeded with 0 warnings/errors. Plain `dotnet test` passed 43 unit and 6 integration tests while skipping 41 PostgreSQL tests; the database-enabled rerun passed 43 unit and 47 integration tests with 0 skips. The financial-focused filter passed 22 cases. `dotnet ef migrations has-pending-model-changes` reported no model changes; `dotnet format style ... --verify-no-changes --no-restore` exited 0. `dotnet csharpier check .` reported three unformatted files. Canonical and backend OpenAPI SHA-256 hashes matched byte-for-byte. The existing PostgreSQL integration test ran against the dedicated local `protectyou_claims_test` database.
 - **Human decision:** The user requested an initial review and report, with fixes gated on later approval. No approval to implement remaining issues has been received in this review.
 - **Follow-up:** Obtain prioritization/approval for the report findings. Address only approved follow-ups, update traceability evidence and rerun the documented tests. No commit was created.
+
+## 2026-12-14 — Local demo database credentials
+
+- **Task / requirements:** Provide ready-to-use local PostgreSQL demo credentials in the backend environment example and explain their visibility and limits in the workspace README. Keep real local environment values untracked.
+- **Source specification:** Workspace `README.md`; backend `docker-compose.yml`, `.env.example`, and `.gitignore`.
+- **Prompt / instruction:** User asked to update the backend `.env` example with passwords and mention the setup in the Markdown guide, following the prior discussion that committed demo values must be public and non-secret.
+- **AI output:** Added fixed public demo-only values for the local PostgreSQL administrator and application role, and updated the README setup and connection-string examples to use them. Clarified that tracked example values are visible to repository readers, while the actual `.env` remains ignored.
+- **Accepted parts:** User authorized adding demo passwords to `.env.example` and documenting them. The values were chosen for disposable localhost development only; they are not user-provided or production credentials.
+- **Rejected or changed parts:** No private or production credential was added. No backend compose behavior or application code was changed.
+- **Reasoning:** A credential committed to a repository cannot be kept private. The demo values are explicitly public, the Compose port is bound to loopback, and the documentation restricts their use to synthetic local data. The ignored `.env` remains the place for developer-specific values.
+- **Evidence checked:** Confirmed Compose requires both password variables and binds PostgreSQL to `127.0.0.1`; confirmed backend `.gitignore` ignores `.env` while allowing `.env.example`. Verified the README diff and whitespace; no application tests were run for this documentation/configuration change.
+- **Human decision:** User approved the addition and README note. Exact demo strings were selected by the AI and are intentionally public, not confidential.
+- **Follow-up:** Replace the demo values with unique locally generated credentials before using any shared, non-local, or sensitive-data environment.
