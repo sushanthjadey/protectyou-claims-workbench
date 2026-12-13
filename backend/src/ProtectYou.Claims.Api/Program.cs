@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ProtectYou.Claims.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,22 @@ builder.Services.AddProblemDetails(options =>
 });
 builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi();
+
+var claimsConnectionString = builder.Configuration.GetConnectionString("ClaimsDatabase");
+if (string.IsNullOrWhiteSpace(claimsConnectionString))
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Configure the ClaimsDatabase connection string using user secrets or the "
+                + "ConnectionStrings__ClaimsDatabase environment variable."
+        );
+    }
+}
+else
+{
+    builder.Services.AddClaimsPersistence(claimsConnectionString);
+}
 
 var app = builder.Build();
 

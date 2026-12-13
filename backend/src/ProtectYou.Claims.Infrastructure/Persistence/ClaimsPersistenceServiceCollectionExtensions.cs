@@ -1,0 +1,21 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ProtectYou.Claims.Infrastructure.Persistence;
+
+/// <summary>Registers the PostgreSQL persistence adapter.</summary>
+public static class ClaimsPersistenceServiceCollectionExtensions
+{
+    /// <summary>Adds the claims context backed by PostgreSQL.</summary>
+    public static IServiceCollection AddClaimsPersistence(
+        this IServiceCollection services,
+        string connectionString
+    )
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        services.AddDbContext<ClaimsDbContext>(options => options.UseNpgsql(connectionString));
+        return services;
+    }
+}

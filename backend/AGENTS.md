@@ -53,4 +53,4 @@
 - Use `.agents/skills/visualize` when an explanatory visual materially improves the answer; use `.agents/skills/plugin-management` only for plugin inventory or configuration tasks.
 
 ## Current phase
-Do not create a .NET solution, projects, controllers, entities or migrations until G0–G4 are approved.
+BE-03 Claims Persistence is approved for implementation within `docs/BACKEND-IMPLEMENTATION-SPEC.md`. Do not add business endpoints, change domain rules or OpenAPI, or begin unrelated features without their own approved specifications and G0–G4 readiness.

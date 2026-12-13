@@ -25,3 +25,15 @@ Fill implementation and test links as repositories are developed. A blank cell i
 | FR-005 | AC-016–017 | Claim communication record | Communication direction, channel and ownership are modeled | Endpoint behavior remains pending |
 | FR-006 | Assessment guiding question | Claim, Claimant, Policy, ClaimEvent and ClaimDocument | `ClaimAggregateTests` plus `DomainBoundaryTests` | Persistence and API integration remain pending |
 | FR-007 | AC-018–020 | Exposure snapshot and currency-consistent amounts | `ClaimAggregateTests` covers mixed-currency rejection | Formulas and read model remain pending |
+
+## BE-03 persistence acceptance traceability
+
+| Acceptance criterion | Requirements | Backend implementation | Verification evidence |
+|---|---|---|---|
+| BE03-AC-001 — EF Core context maps the approved claim entities and relationships in Infrastructure | FR-003, FR-006, FR-012, FR-013 | `ClaimsDbContext`, entity configurations, claimant join table | PostgreSQL persistence integration tests; pending execution where PostgreSQL is unavailable |
+| BE03-AC-002 — relational constraints and indexes protect keys, references and supported query paths without inventing claim-reference uniqueness scope | FR-006, FR-012, FR-013 | EF configurations and initial migration | Migration review and database integrity tests |
+| BE03-AC-003 — financial amounts retain decimal precision and timestamps persist as UTC instants | FR-007, NFR-005 | Exposure complex-type mappings | PostgreSQL round-trip precision and UTC assertions |
+| BE03-AC-004 — stale claim mutations are rejected and claim status plus event persist atomically | FR-003, FR-011, NFR-004 | `Claim.Version` concurrency token and one `SaveChanges` unit | PostgreSQL atomicity and concurrency tests |
+| BE03-AC-005 — relational document records contain metadata and storage references only | FR-004, FR-012, NFR-007 | Claim document configuration | Migration inspection confirms no binary column |
+| BE03-AC-006 — local PostgreSQL uses Docker Compose and external credentials | NFR-001 | `backend/docker-compose.yml`, ignored `.env` and user-secrets/environment configuration | Compose startup and migration application; pending because Docker is unavailable in this environment |
+| BE03-AC-007 — migrations are repeatable and PostgreSQL integration tests cover persistence/integrity | NFR-010 | Initial EF migration and integration tests | `dotnet ef migrations has-pending-model-changes`; database execution pending |
