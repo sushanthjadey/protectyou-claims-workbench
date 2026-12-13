@@ -5,6 +5,8 @@ namespace ProtectYou.Claims.Domain.Claims;
 /// <summary>Currency-consistent reserve, paid and recovery measures for an exposure snapshot.</summary>
 public sealed record ExposureAmounts
 {
+    private ExposureAmounts() { }
+
     /// <summary>Creates the three independently supplied exposure measures.</summary>
     public ExposureAmounts(Money reserve, Money paid, Money recovery)
     {
@@ -23,11 +25,11 @@ public sealed record ExposureAmounts
     }
 
     /// <summary>The reserve measure.</summary>
-    public Money Reserve { get; }
+    public Money Reserve { get; private set; } = null!;
 
     /// <summary>The paid measure.</summary>
-    public Money Paid { get; }
+    public Money Paid { get; private set; } = null!;
 
     /// <summary>The recovery measure.</summary>
-    public Money Recovery { get; }
+    public Money Recovery { get; private set; } = null!;
 }

@@ -13,7 +13,7 @@ Coordinate specification-first development across three independent project repo
 7. **Diagrams are deliverables:** update Mermaid sources when architecture, data flow, boundaries, security or deployment changes.
 8. **AI Working Journal is mandatory:** record material prompts, AI proposals, human overrides, reasons, verification and lessons. Never fabricate interactions.
 9. **No invented test evidence:** never claim tests, scans, accessibility checks or rendered diagrams passed unless executed/inspected.
-10. **Current phase is documentation only:** do not generate Angular or .NET implementation, database migrations, or deployment pipelines.
+10. **Current phase:** BE-03 Claims Persistence is approved for backend implementation. Keep work within its approved scope; subsequent features and all Angular work remain gated by their approved specifications and G0–G4 readiness.
 
 ## Source hierarchy
 1. Uploaded CECI assessment for stated scenario facts and rubric.

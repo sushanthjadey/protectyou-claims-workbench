@@ -25,7 +25,7 @@ tests/
   ProtectYou.Claims.IntegrationTests/
 ```
 
-The Domain project has no project references. Application depends on Domain; Infrastructure depends on Application and Domain; the API composes Application and Infrastructure. Tests verify the Domain boundary and exercise only scaffold endpoints. No claims business operations are implemented.
+The Domain project has no project references. Application depends on Domain; Infrastructure depends on Application and Domain; the API composes Application and Infrastructure. Infrastructure owns the EF Core context, PostgreSQL mappings and migrations. Persistence does not add API business operations.
 
 ## Source of truth
 Product requirements, domain model, architecture, security and canonical OpenAPI live in `../specs/`. `contracts/openapi.yaml` is a synchronized snapshot only.
@@ -33,11 +33,39 @@ Product requirements, domain model, architecture, security and canonical OpenAPI
 ## Before implementation
 Read `AGENTS.md`, approved HLD/LLD/ADRs, security architecture, domain model and OpenAPI. The repository pins the .NET SDK in `global.json`; install that SDK before building.
 
+## Local PostgreSQL and configuration
+
+1. Copy `.env.example` to `.env` and set locally generated `POSTGRES_PASSWORD` and `POSTGRES_APP_PASSWORD` values. `.env` is ignored by Git. The first password is only for the local PostgreSQL administrator; the API uses the restricted `claims_app` role.
+2. Start PostgreSQL with `docker compose up -d` and wait for its health check.
+3. Store the matching API connection string outside source control:
+
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:ClaimsDatabase" "Host=localhost;Port=5432;Database=protectyou_claims;Username=claims_app;Password=YOUR_APP_PASSWORD" --project src/ProtectYou.Claims.Api
+   ```
+
+   `ConnectionStrings__ClaimsDatabase` may be used instead for environment-based configuration. EF tooling reads the same user-secret key or environment variable. No password is present in tracked application settings.
+
+Apply the checked-in migrations explicitly:
+
+```powershell
+dotnet tool restore
+dotnet tool run dotnet-ef database update --project src/ProtectYou.Claims.Infrastructure --startup-project src/ProtectYou.Claims.Api
+```
+
+Application startup does not create or update the schema. Claim document binaries are not stored in PostgreSQL; document rows only hold metadata and opaque private-storage references.
+
 ## Local commands
 
 From this directory, run `dotnet restore`, `dotnet build`, and `dotnet test`. Run the API with `dotnet run --project src/ProtectYou.Claims.Api`. In Development, OpenAPI JSON is at `/openapi/v1.json` and Swagger UI is at `/swagger`.
 
-Configuration uses the standard ASP.NET Core providers: `appsettings.json`, environment-specific JSON, environment variables and user secrets in Development. Do not store secrets in tracked settings files. Logs use the built-in JSON console provider. `/health` reports process health only; database and external dependency checks are not configured yet.
+The PostgreSQL persistence integration tests use `ConnectionStrings__ClaimsDatabase`. Point it at the `protectyou_claims_test` database created by Compose before running the integration test project; the tests apply migrations and write synthetic test records:
+
+```powershell
+$env:ConnectionStrings__ClaimsDatabase = "Host=localhost;Port=5432;Database=protectyou_claims_test;Username=claims_app;Password=YOUR_APP_PASSWORD"
+dotnet test tests/ProtectYou.Claims.IntegrationTests
+```
+
+Configuration uses the standard ASP.NET Core providers: `appsettings.json`, environment-specific JSON, environment variables and user secrets in Development. Do not store secrets in tracked settings files. Logs use the built-in JSON console provider. `/health` reports process health only; database health probes are not configured yet.
 
 ## Current phase
-BE-01 solution and project scaffolding is in place. Do not implement business features until the relevant specifications and feature acceptance criteria are approved.
+BE-01 scaffolding and the approved BE-03 persistence scope are in place. Other features remain gated by their relevant approved specifications and feature acceptance criteria.
