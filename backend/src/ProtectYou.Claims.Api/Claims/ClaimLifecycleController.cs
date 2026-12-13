@@ -9,85 +9,25 @@ using ProtectYou.Claims.Domain.Exceptions;
 
 namespace ProtectYou.Claims.Api.Claims;
 
-/// <summary>Maps the canonical claim status update and claim event-history operations.</summary>
-internal static class ClaimsLifecycleEndpoints
+/// <summary>Claim status updates and claim event history.</summary>
+[ApiController]
+[Route("api/v1/claims/{claimId}")]
+public sealed class ClaimLifecycleController(IClaimLifecycleService lifecycle) : ControllerBase
 {
-    public static RouteGroupBuilder MapClaimsLifecycleEndpoints(
-        this IEndpointRouteBuilder endpoints,
-        string demoAdjusterId
-    )
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(demoAdjusterId);
-
-        var group = endpoints.MapGroup("/api/v1");
-
-        group.MapPatch(
-                "/claims/{claimId:guid}/status",
-                async Task<IResult>(
-                    Guid claimId,
-                    UpdateClaimStatusRequest request,
-                    [FromHeader(Name = "If-Match"), Required] string? ifMatch,
-                    IClaimLifecycleService lifecycle,
-                    HttpContext httpContext,
-                    CancellationToken cancellationToken
-                ) =>
-                    await UpdateStatusAsync(
-                            claimId,
-                            request,
-                            ifMatch,
-                            lifecycle,
-                            demoAdjusterId,
-                            httpContext,
-                            cancellationToken
-                        )
-                        .ConfigureAwait(false)
-            )
-            .WithName("updateClaimStatus")
-            .WithTags("Claims")
-            .Accepts<UpdateClaimStatusRequest>("application/json")
-            .Produces<ClaimDetailResponse>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status409Conflict)
-            .Produces(StatusCodes.Status412PreconditionFailed);
-
-        group.MapGet(
-                "/claims/{claimId:guid}/events",
-                async Task<IResult>(
-                    Guid claimId,
-                    IClaimLifecycleService lifecycle,
-                    CancellationToken cancellationToken
-                ) =>
-                {
-                    var events = await lifecycle
-                        .ListEventsAsync(claimId, demoAdjusterId, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    return events is null
-                        ? Results.Problem(
-                            statusCode: StatusCodes.Status404NotFound,
-                            title: "Claim not found"
-                        )
-                        : Results.Ok(events);
-                }
-            )
-            .WithName("listClaimEvents")
-            .WithTags("Claim Activity")
-            .Produces<IReadOnlyList<ClaimEventResponse>>(StatusCodes.Status200OK);
-
-        return group;
-    }
-
-    private static async Task<IResult> UpdateStatusAsync(
+    /// <summary>Changes claim status using the current aggregate version.</summary>
+    [HttpPatch("status", Name = "updateClaimStatus")]
+    [Consumes("application/json")]
+    [ProducesResponseType<ClaimDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed)]
+    public async Task<IActionResult> UpdateStatus(
         Guid claimId,
-        UpdateClaimStatusRequest? request,
-        string? ifMatch,
-        IClaimLifecycleService lifecycle,
-        string adjusterId,
-        HttpContext httpContext,
+        [FromBody] UpdateClaimStatusRequest? request,
+        [FromHeader(Name = "If-Match"), Required] string? ifMatch,
         CancellationToken cancellationToken
     )
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-
         if (!TryParseStrongVersionEtag(ifMatch, out var expectedVersion))
         {
             errors["If-Match"] = ["If-Match must contain the current strong claim version ETag."];
@@ -109,11 +49,11 @@ internal static class ClaimsLifecycleEndpoints
 
         if (errors.Count > 0)
         {
-            return Results.ValidationProblem(errors, statusCode: StatusCodes.Status400BadRequest);
+            return ApiProblemResponses.ValidationProblem(this, errors);
         }
 
         _ = TryParseClaimStatus(request!.TargetStatus, out var targetStatus);
-        var correlationId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+        var correlationId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
         var command = new ChangeClaimStatusCommand(
             targetStatus,
             expectedVersion,
@@ -125,23 +65,25 @@ internal static class ClaimsLifecycleEndpoints
         try
         {
             var updatedClaim = await lifecycle
-                .ChangeStatusAsync(claimId, adjusterId, command, cancellationToken)
+                .ChangeStatusAsync(
+                    claimId,
+                    ClaimsDemoIdentity.AdjusterId,
+                    command,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
 
             if (updatedClaim is null)
             {
-                return Results.Problem(
-                    statusCode: StatusCodes.Status404NotFound,
-                    title: "Claim not found"
-                );
+                return Problem(statusCode: StatusCodes.Status404NotFound, title: "Claim not found");
             }
 
-            httpContext.Response.Headers.ETag = $"\"{updatedClaim.Version}\"";
-            return Results.Ok(updatedClaim);
+            Response.Headers.ETag = $"\"{updatedClaim.Version}\"";
+            return Ok(updatedClaim);
         }
         catch (StaleClaimVersionException)
         {
-            return Results.Problem(
+            return Problem(
                 statusCode: StatusCodes.Status412PreconditionFailed,
                 title: "Claim version is stale",
                 detail: "The claim has changed since it was retrieved. Refresh the claim and retry."
@@ -149,7 +91,7 @@ internal static class ClaimsLifecycleEndpoints
         }
         catch (ClaimConcurrencyConflictException)
         {
-            return Results.Problem(
+            return Problem(
                 statusCode: StatusCodes.Status412PreconditionFailed,
                 title: "Claim version is stale",
                 detail: "The claim was changed by another request. Refresh the claim and retry."
@@ -157,12 +99,26 @@ internal static class ClaimsLifecycleEndpoints
         }
         catch (DomainRuleViolationException exception)
         {
-            return Results.Problem(
+            return Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Invalid claim status transition",
                 detail: exception.Message
             );
         }
+    }
+
+    /// <summary>Lists status events for the current demo adjuster's claim.</summary>
+    [HttpGet("events", Name = "listClaimEvents")]
+    [ProducesResponseType<IReadOnlyList<ClaimEventResponse>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListEvents(Guid claimId, CancellationToken cancellationToken)
+    {
+        var events = await lifecycle
+            .ListEventsAsync(claimId, ClaimsDemoIdentity.AdjusterId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return events is null
+            ? Problem(statusCode: StatusCodes.Status404NotFound, title: "Claim not found")
+            : Ok(events);
     }
 
     private static bool TryParseStrongVersionEtag(string? value, out int version)

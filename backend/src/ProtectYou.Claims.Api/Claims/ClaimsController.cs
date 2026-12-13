@@ -1,98 +1,42 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Mvc;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Domain.Claims;
 
 namespace ProtectYou.Claims.Api.Claims;
 
-/// <summary>Maps the approved read-only Claims API operations.</summary>
-internal static class ClaimsQueryEndpoints
+/// <summary>Read-only claim search and detail operations.</summary>
+[ApiController]
+[Route("api/v1/claims")]
+public sealed class ClaimsController(IClaimsQueryService queries) : ControllerBase
 {
-    public static RouteGroupBuilder MapClaimsQueryEndpoints(
-        this IEndpointRouteBuilder endpoints,
-        string demoAdjusterId
-    )
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(demoAdjusterId);
-
-        var group = endpoints.MapGroup("/api/v1").WithTags("Claims");
-
-        group
-            .MapGet(
-                "/claims",
-                (
-                    string? search,
-                    string? status,
-                    string? claimType,
-                    string? marketCode,
-                    string? page,
-                    string? pageSize,
-                    string? sort,
-                    string? direction,
-                    IClaimsQueryService queries,
-                    CancellationToken cancellationToken
-                ) =>
-                    ListClaims(
-                        search,
-                        status,
-                        claimType,
-                        marketCode,
-                        page,
-                        pageSize,
-                        sort,
-                        direction,
-                        queries,
-                        demoAdjusterId,
-                        cancellationToken
-                    )
-            )
-            .WithName("listClaims")
-            .Produces<PagedClaimsResponse>(StatusCodes.Status200OK);
-
-        group
-            .MapGet(
-                "/claims/{claimId:guid}",
-                async Task<IResult> (
-                    Guid claimId,
-                    IClaimsQueryService queries,
-                    HttpContext httpContext,
-                    CancellationToken cancellationToken
-                ) =>
-                {
-                    var claim = await queries
-                        .GetAsync(claimId, demoAdjusterId, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (claim is null)
-                    {
-                        return Results.Problem(
-                            statusCode: StatusCodes.Status404NotFound,
-                            title: "Claim not found"
-                        );
-                    }
-
-                    httpContext.Response.Headers.ETag = $"\"{claim.Version}\"";
-                    return Results.Ok(claim);
-                }
-            )
-            .WithName("getClaim")
-            .Produces<ClaimDetailResponse>(StatusCodes.Status200OK);
-
-        return group;
-    }
-
-    private static async Task<IResult> ListClaims(
-        string? search,
-        string? status,
-        string? claimType,
-        string? marketCode,
-        string? page,
-        string? pageSize,
-        string? sort,
-        string? direction,
-        IClaimsQueryService queries,
-        string adjusterId,
+    /// <summary>Lists claims available to the local demo adjuster.</summary>
+    [HttpGet(Name = "listClaims")]
+    [ProducesResponseType<PagedClaimsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> List(
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] string? claimType,
+        [FromQuery] string? marketCode,
+        [FromQuery] string? page,
+        [FromQuery] string? pageSize,
+        [FromQuery] string? sort,
+        [FromQuery] string? direction,
         CancellationToken cancellationToken
     )
     {
+        // MVC normalizes an explicitly empty query value to null; keep the wire value so
+        // empty sort/direction/page values remain distinguishable from omitted parameters.
+        search = ReadQueryValue(nameof(search));
+        status = ReadQueryValue(nameof(status));
+        claimType = ReadQueryValue(nameof(claimType));
+        marketCode = ReadQueryValue(nameof(marketCode));
+        page = ReadQueryValue(nameof(page));
+        pageSize = ReadQueryValue(nameof(pageSize));
+        sort = ReadQueryValue(nameof(sort));
+        direction = ReadQueryValue(nameof(direction));
+
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (search is { Length: > 100 })
         {
@@ -182,7 +126,7 @@ internal static class ClaimsQueryEndpoints
 
         if (errors.Count > 0)
         {
-            return Results.ValidationProblem(errors, statusCode: StatusCodes.Status400BadRequest);
+            return ApiProblemResponses.ValidationProblem(this, errors);
         }
 
         var criteria = new ClaimsQueryCriteria(
@@ -197,13 +141,34 @@ internal static class ClaimsQueryEndpoints
         );
 
         var response = await queries
-            .ListAsync(criteria, adjusterId, cancellationToken)
+            .ListAsync(criteria, ClaimsDemoIdentity.AdjusterId, cancellationToken)
             .ConfigureAwait(false);
-        return Results.Ok(response);
+        return Ok(response);
+    }
+
+    /// <summary>Returns the claim detail in the local demo adjuster's scope.</summary>
+    [HttpGet("{claimId}", Name = "getClaim")]
+    [ProducesResponseType<ClaimDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(Guid claimId, CancellationToken cancellationToken)
+    {
+        var claim = await queries
+            .GetAsync(claimId, ClaimsDemoIdentity.AdjusterId, cancellationToken)
+            .ConfigureAwait(false);
+        if (claim is null)
+        {
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Claim not found");
+        }
+
+        Response.Headers.ETag = $"\"{claim.Version}\"";
+        return Ok(claim);
     }
 
     private static bool IsClaimStatus(string value) =>
         Enum.GetNames<ClaimStatus>().Contains(value, StringComparer.OrdinalIgnoreCase);
+
+    private string? ReadQueryValue(string name) =>
+        Request.Query.TryGetValue(name, out var value) ? value.ToString() : null;
 }
 
 /// <summary>Identity used only by the Development-only local demo API.</summary>

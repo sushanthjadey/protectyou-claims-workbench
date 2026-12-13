@@ -67,6 +67,8 @@ dotnet test tests/ProtectYou.Claims.IntegrationTests
 
 Configuration uses the standard ASP.NET Core providers: `appsettings.json`, environment-specific JSON, environment variables and user secrets in Development. Do not store secrets in tracked settings files. Logs use the built-in JSON console provider. `/health` reports process health only; database health probes are not configured yet.
 
+Business API routes use ASP.NET Core MVC controllers organized by capability. Controllers own HTTP binding, request validation and response mapping; application services own use-case behavior. The controller actions and generated OpenAPI preserve the canonical operation names and schemas.
+
 In Development, when `ConnectionStrings:ClaimsDatabase` is configured, the API exposes claims query, lifecycle, document and repairer communication operations using the fixed `demo-adjuster` identity and claim-assignment checks. Communication operations are `POST` and `GET /api/v1/claims/{claimId}/communications`; they record and retrieve interactions only and do not send messages. History is ordered by occurrence time. The status update requires the current detail ETag in `If-Match`; status and its audit event are persisted atomically. The demo identity is local-only and cannot be selected by a request. These claim operations are not mapped outside Development; production access remains gated on configured authentication and authorization.
 
 ## Current phase

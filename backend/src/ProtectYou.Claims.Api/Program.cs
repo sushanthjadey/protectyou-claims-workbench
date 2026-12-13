@@ -15,13 +15,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
+builder.Services.AddControllers();
 builder.Services.Configure<DocumentUploadOptions>(
     builder.Configuration.GetSection("Documents:Upload")
 );
 builder.Services.Configure<DocumentStorageOptions>(
     builder.Configuration.GetSection("Documents:Storage")
 );
-builder.Services.AddSingleton<DocumentUploadValidator>();
+builder.Services.AddSingleton<IDocumentUploadValidator, DocumentUploadValidator>();
 builder.Services.AddSingleton<IPrivateDocumentStorage, LocalPrivateDocumentStorage>();
 
 builder.Services.AddProblemDetails(options =>
@@ -688,10 +689,7 @@ if (app.Environment.IsDevelopment())
 
     if (!string.IsNullOrWhiteSpace(claimsConnectionString))
     {
-        app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
-        app.MapClaimsLifecycleEndpoints(ClaimsDemoIdentity.AdjusterId);
-        app.MapClaimCommunicationEndpoints(ClaimsDemoIdentity.AdjusterId);
-        app.MapWorkbenchSummaryEndpoints(ClaimsDemoIdentity.AdjusterId);
+        app.MapControllers();
         var storageRoot = builder.Configuration["Documents:Storage:RootPath"];
         if (string.IsNullOrWhiteSpace(storageRoot))
         {
@@ -716,8 +714,6 @@ if (app.Environment.IsDevelopment())
         {
             throw new InvalidOperationException("Document storage must be outside wwwroot.");
         }
-
-        app.MapClaimDocumentEndpoints(ClaimsDemoIdentity.AdjusterId);
     }
 }
 else
@@ -725,7 +721,7 @@ else
     app.Services.GetRequiredService<ILoggerFactory>()
         .CreateLogger("Startup")
         .LogWarning(
-            "Claims, lifecycle, workbench and document endpoints are disabled outside Development until authentication is configured."
+            "Claims, lifecycle, workbench, document and communication endpoints are disabled outside Development until authentication is configured."
         );
 }
 

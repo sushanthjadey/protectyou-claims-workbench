@@ -151,3 +151,7 @@ No claims business endpoints, entities, repositories, persistence configuration 
 **Persistence migration:** Existing pre-BE-08 communication rows lack summary and recording metadata. The migration backfills an explicit “summary not captured” placeholder, uses the existing occurrence timestamp as the best available recorded timestamp, and marks the recorder as `unknown`. New API-created records always persist their supplied summary and actual server recording metadata.
 
 **Contract:** Canonical OpenAPI remains unchanged. `deliveryStatus` is omitted because no delivery integration exists. The optional `Idempotency-Key` header remains as declared in OpenAPI; deduplication semantics are not defined by this approved scope and are not claimed as implemented.
+
+## Backend API organization
+
+**Human decision:** On 2026-12-14, the user directed the backend business API to use ASP.NET Core MVC controllers rather than Minimal API route handlers. All business HTTP operations are organized into capability-focused controllers while preserving canonical routes, operation IDs, schemas, validation and environment gates. `/health` remains the ASP.NET Core health-check endpoint. See [ADR-005](../../specs/docs/05-architecture/adr/ADR-005-controller-based-api.md).

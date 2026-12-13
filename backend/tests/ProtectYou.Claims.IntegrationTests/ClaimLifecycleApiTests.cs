@@ -69,14 +69,18 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         Assert.Equal(transitions.Length, auditEvents.Count);
         Assert.Equal("StatusChanged", auditEvents[0].EventType);
         Assert.Equal("demo-adjuster", auditEvents[0].ActorDisplay);
-        Assert.Contains("Reported to UnderReview", auditEvents[0].Summary, StringComparison.Ordinal);
+        Assert.Contains(
+            "Reported to UnderReview",
+            auditEvents[0].Summary,
+            StringComparison.Ordinal
+        );
         Assert.Contains("Missing invoice", auditEvents[1].Summary, StringComparison.Ordinal);
         Assert.Contains("Invoice received", auditEvents[2].Summary, StringComparison.Ordinal);
         Assert.Contains("Settled to Closed", auditEvents[^1].Summary, StringComparison.Ordinal);
 
         await using var db = CreateDbContext();
-        var persistedEvents = await db.ClaimEvents
-            .AsNoTracking()
+        var persistedEvents = await db
+            .ClaimEvents.AsNoTracking()
             .Where(item => item.ClaimId == claim.Id)
             .OrderBy(item => item.OccurredAt)
             .ThenBy(item => item.EventId)
@@ -87,14 +91,11 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         Assert.Equal(ClaimStatus.UnderReview, persistedEvents[1].PreviousStatus);
         Assert.Equal(ClaimStatus.AwaitingInformation, persistedEvents[1].NewStatus);
         Assert.Equal("demo-adjuster", persistedEvents[0].ActorId);
-        Assert.All(
-            persistedEvents,
-            item =>
-            {
-                Assert.False(string.IsNullOrWhiteSpace(item.CorrelationId));
-                Assert.Equal(TimeSpan.Zero, item.OccurredAt.Offset);
-            }
-        );
+        Assert.All(persistedEvents, item =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(item.CorrelationId));
+            Assert.Equal(TimeSpan.Zero, item.OccurredAt.Offset);
+        });
         Assert.Equal("Missing invoice", persistedEvents[1].Reason);
         Assert.Equal("Invoice received", persistedEvents[2].Reason);
     }
@@ -112,11 +113,13 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         );
         var etag = await GetEtagAsync(claim.Id.Value);
 
-        using (var reviewResponse = await SendStatusUpdateAsync(
-            claim.Id.Value,
-            etag,
-            CreateStatusBody("UnderReview", null)
-        ))
+        using (
+            var reviewResponse = await SendStatusUpdateAsync(
+                claim.Id.Value,
+                etag,
+                CreateStatusBody("UnderReview", null)
+            )
+        )
         {
             Assert.Equal(HttpStatusCode.OK, reviewResponse.StatusCode);
             etag = reviewResponse.Headers.ETag!.ToString();
@@ -251,10 +254,7 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         );
         try
         {
-            Assert.Equal(
-                1,
-                responses.Count(response => response.StatusCode == HttpStatusCode.OK)
-            );
+            Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.OK));
             Assert.Equal(
                 1,
                 responses.Count(response =>
@@ -348,8 +348,8 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         }
 #pragma warning restore EF1002
 
-        var persistedClaim = await db.Claims
-            .AsNoTracking()
+        var persistedClaim = await db
+            .Claims.AsNoTracking()
             .SingleAsync(item => item.Id == claim.Id);
         Assert.Equal(ClaimStatus.Reported, persistedClaim.Status);
         Assert.Equal(1, persistedClaim.Version);
@@ -418,25 +418,26 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         Assert.Equal("updateClaimStatus", status.GetProperty("operationId").GetString());
         Assert.Equal(
             new[] { "200", "409", "412", "default" },
-            status.GetProperty("responses")
+            status
+                .GetProperty("responses")
                 .EnumerateObject()
                 .Select(item => item.Name)
                 .Order()
                 .ToArray()
         );
-        var ifMatch = status.GetProperty("parameters")
+        var ifMatch = status
+            .GetProperty("parameters")
             .EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "If-Match");
         Assert.Equal("header", ifMatch.GetProperty("in").GetString());
         Assert.True(ifMatch.GetProperty("required").GetBoolean());
 
-        var events = paths
-            .GetProperty("/api/v1/claims/{claimId}/events")
-            .GetProperty("get");
+        var events = paths.GetProperty("/api/v1/claims/{claimId}/events").GetProperty("get");
         Assert.Equal("listClaimEvents", events.GetProperty("operationId").GetString());
         Assert.Equal(
             new[] { "200", "default" },
-            events.GetProperty("responses")
+            events
+                .GetProperty("responses")
                 .EnumerateObject()
                 .Select(item => item.Name)
                 .Order()
@@ -499,10 +500,7 @@ public sealed class ClaimLifecycleApiTests : IClassFixture<ClaimsQueryApiFixture
         object body
     )
     {
-        var request = new HttpRequestMessage(
-            HttpMethod.Patch,
-            $"/api/v1/claims/{claimId}/status"
-        )
+        var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/claims/{claimId}/status")
         {
             Content = JsonContent.Create(body),
         };

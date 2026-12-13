@@ -14,14 +14,27 @@ internal sealed class AllowedDocumentFormat
     public string MediaType { get; set; } = string.Empty;
 }
 
-internal sealed record UploadValidationResult(
+/// <summary>File metadata and validated content returned by the upload validator.</summary>
+/// <param name="FileName">Normalized original file name for display metadata.</param>
+/// <param name="MediaType">Media type detected from the file content.</param>
+/// <param name="SizeBytes">Validated file size in bytes.</param>
+/// <param name="Content">Validated file content stream.</param>
+public sealed record UploadValidationResult(
     string FileName,
     string MediaType,
     long SizeBytes,
     Stream Content
 );
 
+/// <summary>Validates uploaded file size, configured format and detected file signature.</summary>
+public interface IDocumentUploadValidator
+{
+    /// <summary>Validates and reads an uploaded file into a seekable stream.</summary>
+    Task<UploadValidationResult> ValidateAsync(IFormFile file, CancellationToken cancellationToken);
+}
+
 internal sealed class DocumentUploadValidator(IOptions<DocumentUploadOptions> options)
+    : IDocumentUploadValidator
 {
     private readonly Dictionary<string, string> _formats = ValidateConfiguration(options.Value);
 
@@ -163,7 +176,9 @@ internal sealed class DocumentUploadValidator(IOptions<DocumentUploadOptions> op
         };
 }
 
-internal sealed class DocumentUploadException(int statusCode, string message) : Exception(message)
+/// <summary>Indicates that an uploaded file failed size or content validation.</summary>
+public sealed class DocumentUploadException(int statusCode, string message) : Exception(message)
 {
+    /// <summary>The safe HTTP status associated with the validation failure.</summary>
     public int StatusCode { get; } = statusCode;
 }
