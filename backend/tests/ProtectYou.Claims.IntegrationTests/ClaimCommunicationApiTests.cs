@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ProtectYou.Claims.Api.Claims;
 
 namespace ProtectYou.Claims.IntegrationTests;
 
@@ -305,6 +306,25 @@ public sealed class ClaimCommunicationApiTests : IClassFixture<ClaimsQueryApiFix
         invalidKeyRequest.Headers.TryAddWithoutValidation("Idempotency-Key", new string('k', 101));
         using var invalidKey = await _fixture.Client.SendAsync(invalidKeyRequest);
         Assert.Equal(HttpStatusCode.BadRequest, invalidKey.StatusCode);
+    }
+
+    /// <summary>Caps request size for communication creation to constrain oversized text payloads.</summary>
+    [Fact]
+    public void Communications_Create_DeclaresRequestSizeLimit()
+    {
+        var method = typeof(ClaimCommunicationsController).GetMethod(
+            nameof(ClaimCommunicationsController.Create)
+        );
+        var limit = Assert.Single(
+            method!.GetCustomAttributes(
+                typeof(Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute),
+                false
+            )
+        );
+        Assert.Equal(
+            64 * 1024,
+            ((Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata)limit).MaxRequestBodySize
+        );
     }
 
     /// <summary>Returns not found for absent and differently assigned claims on both operations.</summary>
