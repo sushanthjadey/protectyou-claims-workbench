@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ProtectYou.Claims.Application.Claims.Queries;
 
 namespace ProtectYou.Claims.Infrastructure.Persistence;
 
@@ -16,6 +17,7 @@ public static class ClaimsPersistenceServiceCollectionExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
         services.AddDbContext<ClaimsDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<IClaimsQueryService, ClaimsQueryService>();
         return services;
     }
 }

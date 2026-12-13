@@ -24,4 +24,4 @@ Run `git log --oneline` inside each repository to inspect its local history. No 
 
 ## Important status
 
-All product, lifecycle, domain, API, UX, architecture and security specifications are drafts. Human approval is required at G0–G4 before implementation. Third-party skill installations are defined by the installer and have not been executed by this bootstrap environment. Superpowers installation is interactive in Codex CLI.
+The user approved the BE-02 domain/lifecycle baseline, BE-03 persistence, and the BE-04 canonical API baseline and query scope. Other feature specifications and production identity/authorization decisions remain drafts. Human approval is required at G0–G4 before their implementation. Third-party skill installations are defined by the installer and have not been executed by this bootstrap environment. Superpowers installation is interactive in Codex CLI.

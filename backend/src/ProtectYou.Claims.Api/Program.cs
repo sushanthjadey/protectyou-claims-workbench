@@ -1,4 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Microsoft.OpenApi;
+using ProtectYou.Claims.Api.Claims;
+using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,7 +20,273 @@ builder.Services.AddProblemDetails(options =>
     };
 });
 builder.Services.AddHealthChecks();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddOperationTransformer(
+        (operation, context, _) =>
+        {
+            if (operation.OperationId is "listClaims" or "getClaim")
+            {
+                var document = context.Document;
+                if (document is not null)
+                {
+                    document.AddComponent("ProblemDetails", CreateProblemDetailsSchema());
+                    document.AddComponent(
+                        "Problem",
+                        new OpenApiResponse
+                        {
+                            Description = "Problem Details response",
+                            Content = new Dictionary<string, OpenApiMediaType>
+                            {
+                                ["application/problem+json"] = new OpenApiMediaType
+                                {
+                                    Schema = new OpenApiSchemaReference("ProblemDetails", document),
+                                },
+                            },
+                        }
+                    );
+
+                    operation.Responses ??= new OpenApiResponses();
+                    operation.Responses.Remove("400");
+                    operation.Responses["default"] = new OpenApiResponseReference(
+                        "Problem",
+                        document
+                    );
+
+                    if (operation.OperationId == "listClaims")
+                    {
+                        operation.Responses.Remove("404");
+                    }
+                    else
+                    {
+                        operation.Responses["404"] = new OpenApiResponse
+                        {
+                            Description = "Claim not found",
+                        };
+                    }
+                }
+            }
+
+            if (operation.OperationId == "listClaims")
+            {
+                foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+                {
+                    if (parameter.Schema is not OpenApiSchema schema)
+                    {
+                        continue;
+                    }
+
+                    switch (parameter.Name)
+                    {
+                        case "search":
+                            schema.MaxLength = 100;
+                            break;
+                        case "marketCode":
+                            schema.MaxLength = 10;
+                            break;
+                        case "page":
+                            SetIntegerParameter(schema, 1, null, 1);
+                            break;
+                        case "pageSize":
+                            SetIntegerParameter(schema, 1, 100, 20);
+                            break;
+                        case "sort":
+                            schema.Enum =
+                            [
+                                JsonValue.Create("reportedAt")!,
+                                JsonValue.Create("lastActivityAt")!,
+                                JsonValue.Create("claimReference")!,
+                            ];
+                            schema.Default = JsonValue.Create("lastActivityAt");
+                            break;
+                        case "direction":
+                            schema.Enum = [JsonValue.Create("asc")!, JsonValue.Create("desc")!];
+                            schema.Default = JsonValue.Create("desc");
+                            break;
+                    }
+                }
+            }
+
+            if (
+                operation.OperationId == "getClaim"
+                && operation.Responses is not null
+                && operation.Responses.TryGetValue("200", out var response)
+                && response is OpenApiResponse openApiResponse
+            )
+            {
+                openApiResponse.Headers ??= new Dictionary<string, IOpenApiHeader>();
+                openApiResponse.Headers["ETag"] = new OpenApiHeader
+                {
+                    Description = "Claim aggregate version",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                };
+            }
+
+            return Task.CompletedTask;
+        }
+    );
+
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if (schema is not OpenApiSchema openApiSchema)
+        {
+            return Task.CompletedTask;
+        }
+
+        var responseType = context.JsonTypeInfo.Type;
+        if (responseType == typeof(PagedClaimsResponse))
+        {
+            SetRequiredProperties(openApiSchema, "items", "page", "pageSize", "totalCount");
+            SetPropertyFormat(openApiSchema, "page", null);
+            SetPropertyFormat(openApiSchema, "pageSize", null);
+            SetPropertyFormat(openApiSchema, "totalCount", null);
+        }
+        else if (responseType == typeof(ClaimListItemResponse))
+        {
+            SetRequiredProperties(
+                openApiSchema,
+                "claimId",
+                "claimReference",
+                "claimType",
+                "status",
+                "marketCode"
+            );
+            SetPropertyNonNullable(openApiSchema, "exposure");
+        }
+        else if (responseType == typeof(ClaimDetailResponse))
+        {
+            SetRequiredProperties(
+                openApiSchema,
+                "claimId",
+                "claimReference",
+                "claimType",
+                "status",
+                "marketCode"
+            );
+            SetPropertyNonNullable(openApiSchema, "exposure");
+            SetPropertyNonNullable(openApiSchema, "policyReference");
+            SetPropertyNonNullable(openApiSchema, "lossDate");
+            SetPropertyNonNullable(openApiSchema, "claimant");
+            SetPropertyNonNullable(openApiSchema, "allowedTransitions");
+            SetPropertyNonNullable(openApiSchema, "version");
+            SetPropertyNonNullable(openApiSchema, "description");
+            SetPropertyFormat(openApiSchema, "version", null);
+        }
+        else if (responseType == typeof(ExposureSummaryResponse))
+        {
+            SetRequiredProperties(openApiSchema);
+            SetPropertyNonNullable(openApiSchema, "outstandingAmount");
+            SetPropertyNonNullable(openApiSchema, "isStale");
+            SetPropertyFormat(openApiSchema, "reserveAmount", "double");
+            SetPropertyFormat(openApiSchema, "paidAmount", "double");
+            SetPropertyFormat(openApiSchema, "recoveryAmount", "double");
+            if (
+                openApiSchema.Properties?.TryGetValue("currencyCode", out var currencyCodeSchema)
+                    == true
+                && currencyCodeSchema is OpenApiSchema currencyCode
+            )
+            {
+                currencyCode.Pattern = "^[A-Z]{3}$";
+            }
+        }
+        else if (responseType == typeof(ClaimantSummaryResponse))
+        {
+            SetRequiredProperties(openApiSchema);
+        }
+
+        return Task.CompletedTask;
+    });
+});
+
+static OpenApiSchema CreateProblemDetailsSchema() =>
+    new()
+    {
+        Type = JsonSchemaType.Object,
+        Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+        {
+            ["type"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "uri-reference",
+            },
+            ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
+            ["detail"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["instance"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "uri-reference",
+            },
+            ["traceId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["errors"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                AdditionalProperties = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                },
+            },
+        },
+    };
+
+static void SetIntegerParameter(OpenApiSchema schema, int minimum, int? maximum, int defaultValue)
+{
+    schema.Type = JsonSchemaType.Integer;
+    schema.Format = null;
+    schema.Minimum = minimum.ToString(CultureInfo.InvariantCulture);
+    schema.Maximum = maximum?.ToString(CultureInfo.InvariantCulture);
+    schema.Default = JsonValue.Create(defaultValue);
+}
+
+static void SetRequiredProperties(OpenApiSchema schema, params string[] properties) =>
+    schema.Required = new HashSet<string>(properties, StringComparer.Ordinal);
+
+static void SetPropertyFormat(OpenApiSchema parentSchema, string propertyName, string? format)
+{
+    if (
+        parentSchema.Properties?.TryGetValue(propertyName, out var property) == true
+        && property is OpenApiSchema propertySchema
+    )
+    {
+        propertySchema.Format = format;
+    }
+}
+
+static void SetPropertyNonNullable(OpenApiSchema parentSchema, string propertyName)
+{
+    if (
+        parentSchema.Properties?.TryGetValue(propertyName, out var property) != true
+        || property is not OpenApiSchema propertySchema
+    )
+    {
+        return;
+    }
+
+    if (propertySchema.Type is { } propertyType)
+    {
+        propertySchema.Type = propertyType & ~JsonSchemaType.Null;
+    }
+
+    if (propertySchema.OneOf is not null)
+    {
+        var nonNullAlternatives = propertySchema
+            .OneOf.Where(option =>
+                option is not OpenApiSchema inlineSchema
+                || inlineSchema.Type != JsonSchemaType.Null
+            )
+            .ToList();
+
+        if (nonNullAlternatives.Count == 1)
+        {
+            parentSchema.Properties[propertyName] = nonNullAlternatives[0];
+        }
+        else
+        {
+            propertySchema.OneOf = nonNullAlternatives;
+        }
+    }
+}
 
 var claimsConnectionString = builder.Configuration.GetConnectionString("ClaimsDatabase");
 if (string.IsNullOrWhiteSpace(claimsConnectionString))
@@ -45,6 +316,17 @@ if (app.Environment.IsDevelopment())
     {
         options.SwaggerEndpoint("/openapi/v1.json", "ProtectYou Claims API v1");
     });
+
+    if (!string.IsNullOrWhiteSpace(claimsConnectionString))
+    {
+        app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
+    }
+}
+else
+{
+    app.Logger.LogWarning(
+        "Claims query endpoints are disabled outside Development until authentication is configured."
+    );
 }
 
 app.MapHealthChecks("/health");

@@ -37,3 +37,13 @@ Fill implementation and test links as repositories are developed. A blank cell i
 | BE03-AC-005 — relational document records contain metadata and storage references only | FR-004, FR-012, NFR-007 | Claim document configuration | Migration inspection confirms no binary column |
 | BE03-AC-006 — local PostgreSQL uses Docker Compose and external credentials | NFR-001 | `backend/docker-compose.yml`, ignored `.env` and user-secrets/environment configuration | Compose startup and migration application; pending because Docker is unavailable in this environment |
 | BE03-AC-007 — migrations are repeatable and PostgreSQL integration tests cover persistence/integrity | NFR-010 | Initial EF migration and integration tests | `dotnet ef migrations has-pending-model-changes`; database execution pending |
+
+## BE-04 claims query API acceptance traceability
+
+| Acceptance criterion | Requirements | Backend implementation | Verification evidence |
+|---|---|---|---|
+| BE04-AC-001 — `GET /claims` returns a page scoped to the Development demo adjuster | FR-001, FR-009 | Claims query endpoint and `IClaimsQueryService` | Added `ListClaims_ReturnsOnlyAssignedClaimsWithContractEnvelope` and `ListClaims_UsesContractDefaults`; execution pending because the authoring environment has no .NET SDK. |
+| BE04-AC-002 — contract filters, defaults, page bounds and sort values are validated and applied | FR-009 | Query parameter validator and EF Core filters/order | Added search/filter, wildcard-escaping, reported/activity sorting, pagination and invalid-query integration cases; execution pending because the authoring environment has no .NET SDK. |
+| BE04-AC-003 — `GET /claims/{claimId}` returns available contract detail and version ETag; unavailable optional values are omitted | FR-002, AC-005–007 | Projection over ClaimsDbContext and contract-aligned response schemas | Added detail/ETag, omitted-optional-fields, missing/unassigned-ID and OpenAPI schema assertions for canonical properties and required sets; execution pending because the authoring environment has no .NET SDK. |
+| BE04-AC-004 — reads are async, cancellation-aware, projected and free of per-record follow-up queries | NFR-010 | Application query contract and Infrastructure query service | Async query contracts and cancellation propagation are present; projections and bounded batch exposure loading were reviewed statically. PostgreSQL execution/query-plan evidence remains pending. |
+| BE04-AC-005 — read routes are unavailable outside Development until authentication is configured | NFR-006 | Environment-gated route mapping | Existing Production route-gating integration test retained; execution pending because the authoring environment has no .NET SDK. |
