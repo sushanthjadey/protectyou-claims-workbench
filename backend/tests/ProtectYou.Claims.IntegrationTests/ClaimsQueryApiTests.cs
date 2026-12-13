@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Domain.Claims;
 using ProtectYou.Claims.Domain.ValueObjects;
 using ProtectYou.Claims.Infrastructure.Persistence;
@@ -172,7 +173,9 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         var firstPage = await firstResponse.Content.ReadFromJsonAsync<PagedClaimsDto>(JsonOptions);
-        var secondPage = await secondResponse.Content.ReadFromJsonAsync<PagedClaimsDto>(JsonOptions);
+        var secondPage = await secondResponse.Content.ReadFromJsonAsync<PagedClaimsDto>(
+            JsonOptions
+        );
         Assert.NotNull(firstPage);
         Assert.NotNull(secondPage);
         Assert.Equal(expectedIds[0], Assert.Single(firstPage.Items).ClaimId);
@@ -342,6 +345,50 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         );
     }
 
+    /// <summary>
+    /// Returns the latest persisted snapshot with exact decimal measures and no invented fields.
+    /// </summary>
+    [PostgreSqlFact]
+    public async Task GetClaim_ExposureUsesLatestSnapshotAndPreservesDecimalMeasures()
+    {
+        var claim = await _fixture.SeedClaimAsync(
+            $"exposure-{Guid.NewGuid():N}",
+            "GB",
+            "exposure-type",
+            "demo-adjuster"
+        );
+        await _fixture.AddExposureSnapshotAsync(
+            claim.Id,
+            reserveAmount: 10.00000001m,
+            paidAmount: 2.00000002m,
+            recoveryAmount: 1.00000003m,
+            asOf: new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero)
+        );
+        await _fixture.AddExposureSnapshotAsync(
+            claim.Id,
+            reserveAmount: 123456789012345.12345678m,
+            paidAmount: 21.12345678m,
+            recoveryAmount: 0.00000001m,
+            asOf: new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero)
+        );
+
+        using var response = await _fixture.Client.GetAsync($"/api/v1/claims/{claim.Id.Value}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var exposure = body.RootElement.GetProperty("exposure");
+        Assert.Equal("GBP", exposure.GetProperty("currencyCode").GetString());
+        Assert.Equal(123456789012345.12345678m, exposure.GetProperty("reserveAmount").GetDecimal());
+        Assert.Equal(21.12345678m, exposure.GetProperty("paidAmount").GetDecimal());
+        Assert.Equal(0.00000001m, exposure.GetProperty("recoveryAmount").GetDecimal());
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero),
+            exposure.GetProperty("asOf").GetDateTimeOffset()
+        );
+        Assert.False(exposure.TryGetProperty("outstandingAmount", out _));
+        Assert.False(exposure.TryGetProperty("isStale", out _));
+    }
+
     /// <summary>Returns the same not-found response for missing and unassigned claim IDs.</summary>
     [PostgreSqlFact]
     public async Task GetClaim_MissingOrUnassignedClaimReturnsProblemDetails404()
@@ -371,7 +418,10 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             await unassigned.Content.ReadAsStringAsync()
         );
         Assert.Equal(404, missingProblem.RootElement.GetProperty("status").GetInt32());
-        Assert.Equal("Claim not found", missingProblem.RootElement.GetProperty("title").GetString());
+        Assert.Equal(
+            "Claim not found",
+            missingProblem.RootElement.GetProperty("title").GetString()
+        );
         Assert.Equal(404, unassignedProblem.RootElement.GetProperty("status").GetInt32());
         Assert.Equal(
             "Claim not found",
@@ -409,7 +459,10 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         var pathParameters = detailPath.TryGetProperty("parameters", out var pathParameterArray)
             ? pathParameterArray.EnumerateArray().ToArray()
             : Array.Empty<JsonElement>();
-        var operationParameters = detail.TryGetProperty("parameters", out var operationParameterArray)
+        var operationParameters = detail.TryGetProperty(
+            "parameters",
+            out var operationParameterArray
+        )
             ? operationParameterArray.EnumerateArray().ToArray()
             : Array.Empty<JsonElement>();
         var claimIdParameter = pathParameters
@@ -417,8 +470,14 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             .Single(parameter => parameter.GetProperty("name").GetString() == "claimId");
         Assert.Equal("path", claimIdParameter.GetProperty("in").GetString());
         Assert.True(claimIdParameter.GetProperty("required").GetBoolean());
-        Assert.Equal("string", claimIdParameter.GetProperty("schema").GetProperty("type").GetString());
-        Assert.Equal("uuid", claimIdParameter.GetProperty("schema").GetProperty("format").GetString());
+        Assert.Equal(
+            "string",
+            claimIdParameter.GetProperty("schema").GetProperty("type").GetString()
+        );
+        Assert.Equal(
+            "uuid",
+            claimIdParameter.GetProperty("schema").GetProperty("format").GetString()
+        );
         var parameters = list.GetProperty("parameters");
         var pageParameter = parameters
             .EnumerateArray()
@@ -431,10 +490,7 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         var pageSizeParameter = parameters
             .EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "pageSize");
-        Assert.Equal(
-            1,
-            pageSizeParameter.GetProperty("schema").GetProperty("minimum").GetInt32()
-        );
+        Assert.Equal(1, pageSizeParameter.GetProperty("schema").GetProperty("minimum").GetInt32());
         Assert.Equal(
             100,
             pageSizeParameter.GetProperty("schema").GetProperty("maximum").GetInt32()
@@ -462,11 +518,17 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         var searchParameter = parameters
             .EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "search");
-        Assert.Equal(100, searchParameter.GetProperty("schema").GetProperty("maxLength").GetInt32());
+        Assert.Equal(
+            100,
+            searchParameter.GetProperty("schema").GetProperty("maxLength").GetInt32()
+        );
         var marketCodeParameter = parameters
             .EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "marketCode");
-        Assert.Equal(10, marketCodeParameter.GetProperty("schema").GetProperty("maxLength").GetInt32());
+        Assert.Equal(
+            10,
+            marketCodeParameter.GetProperty("schema").GetProperty("maxLength").GetInt32()
+        );
         var sortParameter = parameters
             .EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "sort");
@@ -530,11 +592,7 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         var listResponses = list.GetProperty("responses");
         Assert.Equal(
             new[] { "200", "default" },
-            listResponses
-                .EnumerateObject()
-                .Select(property => property.Name)
-                .Order()
-                .ToArray()
+            listResponses.EnumerateObject().Select(property => property.Name).Order().ToArray()
         );
         Assert.Equal(
             "#/components/responses/Problem",
@@ -610,7 +668,7 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         );
         Assert.False(
             exposureSchema.TryGetProperty("required", out var exposureRequired)
-            && exposureRequired.GetArrayLength() > 0
+                && exposureRequired.GetArrayLength() > 0
         );
         var detailReference = detail
             .GetProperty("responses")
@@ -682,9 +740,7 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             detailProperties.GetProperty("claimant"),
             document
         );
-        Assert.True(
-            claimantSchema.GetProperty("properties").TryGetProperty("displayName", out _)
-        );
+        Assert.True(claimantSchema.GetProperty("properties").TryGetProperty("displayName", out _));
         Assert.True(
             detail
                 .GetProperty("responses")
@@ -715,26 +771,28 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
             detailResponses.GetProperty("default").GetProperty("$ref").GetString()
         );
 
-        var problemResponse = document.RootElement.GetProperty("components")
-            .GetProperty("responses").GetProperty("Problem");
+        var problemResponse = document
+            .RootElement.GetProperty("components")
+            .GetProperty("responses")
+            .GetProperty("Problem");
         Assert.Equal(
             "Problem Details response",
             problemResponse.GetProperty("description").GetString()
         );
-        var problemSchemaReference = problemResponse.GetProperty("content")
-            .GetProperty("application/problem+json").GetProperty("schema")
-            .GetProperty("$ref").GetString()!;
-        var problemProperties = document.RootElement.GetProperty("components")
-            .GetProperty("schemas").GetProperty(problemSchemaReference.Split('/').Last())
+        var problemSchemaReference = problemResponse
+            .GetProperty("content")
+            .GetProperty("application/problem+json")
+            .GetProperty("schema")
+            .GetProperty("$ref")
+            .GetString()!;
+        var problemProperties = document
+            .RootElement.GetProperty("components")
+            .GetProperty("schemas")
+            .GetProperty(problemSchemaReference.Split('/').Last())
             .GetProperty("properties");
         Assert.Equal(
-            new[] { "type", "title", "status", "detail", "instance", "traceId", "errors" }
-                .Order(),
-            problemProperties
-                .EnumerateObject()
-                .Select(property => property.Name)
-                .Order()
-                .ToArray()
+            new[] { "type", "title", "status", "detail", "instance", "traceId", "errors" }.Order(),
+            problemProperties.EnumerateObject().Select(property => property.Name).Order().ToArray()
         );
         Assert.Equal(
             "uri-reference",
@@ -768,7 +826,8 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
 
         var schemaName = reference.GetString()
             ?? throw new InvalidOperationException("OpenAPI schema reference must have a value.");
-        return document.RootElement.GetProperty("components")
+        return document
+            .RootElement.GetProperty("components")
             .GetProperty("schemas")
             .GetProperty(schemaName.Split('/').Last());
     }
@@ -906,36 +965,52 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
         return claim;
     }
 
+    /// <summary>Runs the workbench summary query for a test-specific adjuster identity.</summary>
+    public async Task<WorkbenchSummaryResponse> GetWorkbenchSummaryAsync(string adjusterId)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IWorkbenchSummaryQueryService>();
+        return await queries.GetAsync(adjusterId);
+    }
+
     /// <summary>Returns claim IDs in PostgreSQL order for a duplicate-reference test fixture.</summary>
     public async Task<Guid[]> GetClaimIdsOrderedByIdAsync(string reference)
     {
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
-        return await db.Claims
-            .AsNoTracking()
+        return await db
+            .Claims.AsNoTracking()
             .Where(claim => claim.Reference == new ClaimReference(reference))
             .OrderBy(claim => claim.Id)
             .Select(claim => claim.Id.Value)
             .ToArrayAsync();
     }
 
-    /// <summary>Adds a synthetic exposure snapshot to a seeded claim.</summary>
-    public async Task<int> AddExposureSnapshotAsync(ClaimId claimId)
+    /// <summary>Adds a synthetic exposure snapshot without applying a calculation.</summary>
+    public async Task<int> AddExposureSnapshotAsync(
+        ClaimId claimId,
+        decimal reserveAmount = 100m,
+        decimal paidAmount = 20m,
+        decimal recoveryAmount = 5m,
+        string currencyCode = "GBP",
+        DateTimeOffset? asOf = null
+    )
     {
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
         var claim = await db.LoadClaimAsync(claimId);
         Assert.NotNull(claim);
+        var currency = new CurrencyCode(currencyCode);
         claim.AddExposureSnapshot(
             new ExposureSnapshot(
                 Guid.NewGuid(),
                 claim.Id,
                 new ExposureAmounts(
-                    new Money(100m, new CurrencyCode("GBP")),
-                    new Money(20m, new CurrencyCode("GBP")),
-                    new Money(5m, new CurrencyCode("GBP"))
+                    new Money(reserveAmount, currency),
+                    new Money(paidAmount, currency),
+                    new Money(recoveryAmount, currency)
                 ),
-                DateTimeOffset.UtcNow
+                asOf ?? DateTimeOffset.UtcNow
             ),
             claim.Version
         );

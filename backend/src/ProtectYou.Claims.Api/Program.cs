@@ -28,7 +28,11 @@ builder.Services.AddOpenApi(options =>
         {
             if (
                 operation.OperationId
-                    is "listClaims" or "getClaim" or "updateClaimStatus" or "listClaimEvents"
+                    is "listClaims"
+                        or "getClaim"
+                        or "updateClaimStatus"
+                        or "listClaimEvents"
+                        or "getWorkbenchSummary"
             )
             {
                 var document = context.Document;
@@ -221,8 +225,15 @@ builder.Services.AddOpenApi(options =>
         }
         else if (responseType == typeof(ExposureSummaryResponse))
         {
+            // The canonical ExposureSummary defines all properties as optional. Nullable DTO
+            // properties are non-null when emitted; JsonIgnore omits unavailable values.
             SetRequiredProperties(openApiSchema);
+            SetPropertyNonNullable(openApiSchema, "currencyCode");
+            SetPropertyNonNullable(openApiSchema, "reserveAmount");
+            SetPropertyNonNullable(openApiSchema, "paidAmount");
+            SetPropertyNonNullable(openApiSchema, "recoveryAmount");
             SetPropertyNonNullable(openApiSchema, "outstandingAmount");
+            SetPropertyNonNullable(openApiSchema, "asOf");
             SetPropertyNonNullable(openApiSchema, "isStale");
             SetPropertyFormat(openApiSchema, "reserveAmount", "double");
             SetPropertyFormat(openApiSchema, "paidAmount", "double");
@@ -235,6 +246,46 @@ builder.Services.AddOpenApi(options =>
             )
             {
                 currencyCode.Pattern = "^[A-Z]{3}$";
+            }
+            if (
+                openApiSchema.Properties?.TryGetValue(
+                    "outstandingAmount",
+                    out var outstandingAmountSchema
+                ) == true
+                && outstandingAmountSchema is OpenApiSchema outstandingAmount
+            )
+            {
+                outstandingAmount.Description =
+                    "Formula must be approved before this field is computed.";
+            }
+        }
+        else if (responseType == typeof(WorkbenchSummaryResponse))
+        {
+            SetRequiredProperties(openApiSchema, "totalClaims");
+            SetPropertyNonNullable(openApiSchema, "totalClaims");
+            SetPropertyNonNullable(openApiSchema, "countsByStatus");
+            SetPropertyNonNullable(openApiSchema, "exposure");
+            SetPropertyFormat(openApiSchema, "totalClaims", null);
+            if (
+                openApiSchema.Properties?.TryGetValue("totalClaims", out var totalClaimsSchema)
+                    == true
+                && totalClaimsSchema is OpenApiSchema totalClaims
+            )
+            {
+                totalClaims.Minimum = "0";
+            }
+            if (
+                openApiSchema.Properties?.TryGetValue(
+                    "countsByStatus",
+                    out var countsByStatusSchema
+                ) == true
+                && countsByStatusSchema is OpenApiSchema countsByStatus
+                && countsByStatus.AdditionalProperties is OpenApiSchema countSchema
+            )
+            {
+                countSchema.Type = JsonSchemaType.Integer;
+                countSchema.Format = null;
+                countSchema.Minimum = "0";
             }
         }
         else if (responseType == typeof(ClaimantSummaryResponse))
@@ -388,12 +439,14 @@ if (app.Environment.IsDevelopment())
     {
         app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
         app.MapClaimsLifecycleEndpoints(ClaimsDemoIdentity.AdjusterId);
+        app.MapWorkbenchSummaryEndpoints(ClaimsDemoIdentity.AdjusterId);
     }
 }
 else
 {
     app.Logger.LogWarning(
-        "Claims query and lifecycle endpoints are disabled outside Development until authentication is configured."
+        "Claims query, lifecycle and workbench summary endpoints are disabled outside "
+            + "Development until authentication is configured."
     );
 }
 
