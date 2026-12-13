@@ -28,6 +28,12 @@ internal sealed class ClaimDocumentConfiguration : IEntityTypeConfiguration<Clai
         builder.Property(item => item.MediaType).HasColumnName("media_type").HasColumnType("text");
         builder.Property(item => item.SizeBytes).HasColumnName("size_bytes");
         builder
+            .Property(item => item.UploadedAt)
+            .HasColumnName("uploaded_at")
+            .HasColumnType("timestamp with time zone");
+        builder.Property(item => item.UploadedBy).HasColumnName("uploaded_by").IsRequired();
+        builder.Property(item => item.Description).HasColumnName("description").HasMaxLength(500);
+        builder
             .HasIndex(item => item.StorageKey)
             .IsUnique()
             .HasDatabaseName("ux_claim_documents_storage_key");

@@ -38,7 +38,10 @@ public sealed class ClaimsPersistenceTests
                 storageKey,
                 "assessment.pdf",
                 "application/pdf",
-                2048
+                2048,
+                DateTimeOffset.Parse("2026-12-13T10:45:00+00:00"),
+                "adjuster-42",
+                "Assessment document"
             ),
             expectedVersion: 3
         );
@@ -86,6 +89,8 @@ public sealed class ClaimsPersistenceTests
         Assert.Equal(policy.Id, persisted.PolicyId);
         Assert.Equal(TimeSpan.Zero, persisted.Events.Single().OccurredAt.Offset);
         Assert.Equal(storageKey, persisted.Documents.Single().StorageKey);
+        Assert.Equal("adjuster-42", persisted.Documents.Single().UploadedBy);
+        Assert.Equal("Assessment document", persisted.Documents.Single().Description);
         Assert.Equal(repairer.Id, persisted.Communications.Single().RepairerId);
         Assert.Equal(
             123456789012345.12345678m,

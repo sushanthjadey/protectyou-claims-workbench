@@ -1,0 +1,33 @@
+sequenceDiagram
+    actor Adjuster
+    participant API
+    participant Authorization
+    participant Validator
+    participant Storage as Private Storage
+    participant DB as Claims Database
+
+    Adjuster->>API: POST claim document (multipart)
+    API->>Authorization: Verify Development adjuster owns claim
+    Authorization-->>API: Authorized / not found
+    API->>Validator: Stream, enforce 10 MiB, extension, MIME and signature
+    Validator-->>API: Validated stream and detected metadata
+    API->>Storage: Write with generated opaque key
+    Storage-->>API: Stored object reference
+    API->>DB: Persist claim-owned metadata
+    alt Metadata persistence succeeds
+        DB-->>API: Saved metadata
+        API-->>Adjuster: 201 ClaimDocument
+    else Metadata persistence fails
+        DB-->>API: Failure
+        API->>Storage: Delete stored object (compensation)
+        API-->>Adjuster: Problem Details
+    end
+
+    Adjuster->>API: GET claim document content
+    API->>Authorization: Verify adjuster owns claim and document belongs to route claim
+    Authorization-->>API: Authorized / not found
+    API->>DB: Read metadata projection
+    DB-->>API: Metadata and opaque key
+    API->>Storage: Open object stream
+    Storage-->>API: Content stream
+    API-->>Adjuster: Octet-stream attachment, nosniff, safe filename

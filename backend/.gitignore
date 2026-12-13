@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+private-claim-documents/
 node_modules/
 bin/
 obj/

@@ -201,7 +201,9 @@ public sealed class ClaimAggregateTests
             "opaque-document-key",
             "estimate.pdf",
             "application/pdf",
-            16
+            16,
+            UtcInstant,
+            "adjuster-1"
         );
         var repairerId = Guid.NewGuid();
         var communication = new ClaimCommunication(
@@ -303,7 +305,9 @@ public sealed class ClaimAggregateTests
             "opaque-key",
             "estimate.pdf",
             "application/pdf",
-            0
+            0,
+            UtcInstant,
+            "adjuster-1"
         );
 
         Assert.Throws<DomainRuleViolationException>(() => claim.AddDocument(document, 0));
@@ -323,12 +327,23 @@ public sealed class ClaimAggregateTests
             "opaque-key",
             "empty.txt",
             "text/plain",
-            0
+            0,
+            UtcInstant,
+            "adjuster-1"
         );
 
         Assert.Equal(0, emptyDocument.SizeBytes);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ClaimDocument(Guid.NewGuid(), claimId, "opaque-key", "bad.txt", "text/plain", -1)
+            new ClaimDocument(
+                Guid.NewGuid(),
+                claimId,
+                "opaque-key",
+                "bad.txt",
+                "text/plain",
+                -1,
+                UtcInstant,
+                "adjuster-1"
+            )
         );
     }
 

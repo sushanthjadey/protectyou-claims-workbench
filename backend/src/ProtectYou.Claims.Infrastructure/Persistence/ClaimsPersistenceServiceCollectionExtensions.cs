@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
+using ProtectYou.Claims.Application.Documents;
+using ProtectYou.Claims.Infrastructure.Documents;
 
 namespace ProtectYou.Claims.Infrastructure.Persistence;
 
@@ -21,6 +23,8 @@ public static class ClaimsPersistenceServiceCollectionExtensions
         services.AddScoped<IClaimsQueryService, ClaimsQueryService>();
         services.AddScoped<IClaimLifecycleService, ClaimsLifecycleService>();
         services.AddScoped<IWorkbenchSummaryQueryService, WorkbenchSummaryQueryService>();
+        services.AddScoped<IClaimDocumentService, ClaimDocumentService>();
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;
     }
 }

@@ -3,12 +3,16 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProtectYou.Claims.Application.Claims.Queries;
+using ProtectYou.Claims.Application.Documents;
 using ProtectYou.Claims.Domain.Claims;
 using ProtectYou.Claims.Domain.ValueObjects;
+using ProtectYou.Claims.Infrastructure.Documents;
 using ProtectYou.Claims.Infrastructure.Persistence;
 
 namespace ProtectYou.Claims.IntegrationTests;
@@ -21,6 +25,218 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
 
     /// <summary>Creates tests using the configured PostgreSQL test database.</summary>
     public ClaimsQueryApiTests(ClaimsQueryApiFixture fixture) => _fixture = fixture;
+
+    /// <summary>Rejects path-like keys and removes partial writes from private storage.</summary>
+    [Fact]
+    public async Task LocalDocumentStorage_RejectsTraversalAndCleansPartialWrites()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "protectyou-storage-security",
+            Guid.NewGuid().ToString("N")
+        );
+        var storage = new LocalPrivateDocumentStorage(
+            Microsoft.Extensions.Options.Options.Create(
+                new DocumentStorageOptions { RootPath = root }
+            )
+        );
+        await Assert.ThrowsAsync<System.Security.SecurityException>(async () =>
+            await storage.OpenReadAsync("..\\outside", CancellationToken.None)
+        );
+
+        await using var stream = new FailingReadStream();
+        await Assert.ThrowsAsync<IOException>(async () =>
+            await storage.WriteAsync(stream, CancellationToken.None)
+        );
+        Assert.Empty(Directory.EnumerateFiles(root));
+        Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>Uploads, lists and downloads a valid signed document with safe response headers.</summary>
+    [PostgreSqlFact]
+    public async Task ClaimDocuments_UploadListAndDownloadUsePrivateAuthorizedContent()
+    {
+        var claim = await _fixture.SeedClaimAsync(
+            $"document-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "demo-adjuster"
+        );
+        using var content = new MultipartFormDataContent();
+        var bytes = "%PDF-1.7\nsynthetic"u8.ToArray();
+        var fileContent = new ByteArrayContent(bytes);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            "text/html"
+        );
+        content.Add(fileContent, "file", "..\\..\\evidence.pdf");
+        content.Add(new StringContent("Synthetic evidence"), "description");
+
+        using var upload = await _fixture.Client.PostAsync(
+            $"/api/v1/claims/{claim.Id.Value}/documents",
+            content
+        );
+
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        using var uploadedJson = JsonDocument.Parse(await upload.Content.ReadAsStringAsync());
+        var documentId = uploadedJson.RootElement.GetProperty("documentId").GetGuid();
+        Assert.Equal("evidence.pdf", uploadedJson.RootElement.GetProperty("fileName").GetString());
+        Assert.Equal(
+            "application/pdf",
+            uploadedJson.RootElement.GetProperty("mediaType").GetString()
+        );
+        Assert.Equal(
+            "Synthetic evidence",
+            uploadedJson.RootElement.GetProperty("description").GetString()
+        );
+        Assert.Equal(
+            "demo-adjuster",
+            uploadedJson.RootElement.GetProperty("uploadedBy").GetString()
+        );
+
+        using var list = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{claim.Id.Value}/documents"
+        );
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var listJson = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Equal(documentId, listJson.RootElement[0].GetProperty("documentId").GetGuid());
+
+        using var download = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{claim.Id.Value}/documents/{documentId}"
+        );
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/octet-stream", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", download.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
+    }
+
+    /// <summary>Rejects unsupported file extensions and MIME-spoofed bytes.</summary>
+    [PostgreSqlFact]
+    public async Task ClaimDocuments_RejectsUnsupportedAndSpoofedFiles()
+    {
+        var claim = await _fixture.SeedClaimAsync(
+            $"document-invalid-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "demo-adjuster"
+        );
+        foreach (
+            var (name, bytes) in new[]
+            {
+                ("payload.exe", new byte[] { 0x4d, 0x5a, 0x90 }),
+                ("payload.pdf", "<html>not pdf</html>"u8.ToArray()),
+            }
+        )
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new ByteArrayContent(bytes), "file", name);
+            using var response = await _fixture.Client.PostAsync(
+                $"/api/v1/claims/{claim.Id.Value}/documents",
+                content
+            );
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        }
+    }
+
+    /// <summary>Rejects documents above the approved maximum size.</summary>
+    [PostgreSqlFact]
+    public async Task ClaimDocuments_RejectsFilesLargerThanTenMiB()
+    {
+        var claim = await _fixture.SeedClaimAsync(
+            $"document-large-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "demo-adjuster"
+        );
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent(new byte[10 * 1024 * 1024 + 1]), "file", "large.pdf");
+
+        using var response = await _fixture.Client.PostAsync(
+            $"/api/v1/claims/{claim.Id.Value}/documents",
+            content
+        );
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    /// <summary>Returns not found for another adjuster's claim and mismatched claim/document IDs.</summary>
+    [PostgreSqlFact]
+    public async Task ClaimDocuments_HidesUnassignedClaimsAndCrossClaimDocuments()
+    {
+        var own = await _fixture.SeedClaimAsync(
+            $"document-own-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "demo-adjuster"
+        );
+        var other = await _fixture.SeedClaimAsync(
+            $"document-other-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "other-adjuster"
+        );
+        using var ownList = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{own.Id.Value}/documents"
+        );
+        using var otherList = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{other.Id.Value}/documents"
+        );
+        Assert.Equal(HttpStatusCode.OK, ownList.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherList.StatusCode);
+        using var missingClaimList = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{Guid.NewGuid()}/documents"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, missingClaimList.StatusCode);
+
+        using var ownContent = new MultipartFormDataContent();
+        ownContent.Add(new ByteArrayContent("%PDF-1.7\nbody"u8.ToArray()), "file", "own.pdf");
+        using var upload = await _fixture.Client.PostAsync(
+            $"/api/v1/claims/{own.Id.Value}/documents",
+            ownContent
+        );
+        using var uploadedJson = JsonDocument.Parse(await upload.Content.ReadAsStringAsync());
+        var documentId = uploadedJson.RootElement.GetProperty("documentId").GetGuid();
+        using var crossClaimDownload = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{other.Id.Value}/documents/{documentId}"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, crossClaimDownload.StatusCode);
+        using var missingDocumentDownload = await _fixture.Client.GetAsync(
+            $"/api/v1/claims/{own.Id.Value}/documents/{Guid.NewGuid()}"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, missingDocumentDownload.StatusCode);
+    }
+
+    /// <summary>Compensates private storage when metadata persistence fails.</summary>
+    [PostgreSqlFact]
+    public async Task ClaimDocuments_DatabaseFailureDeletesStoredObjectAndDoesNotAddMetadata()
+    {
+        var claim = await _fixture.SeedClaimAsync(
+            $"document-compensation-{Guid.NewGuid():N}",
+            "GB",
+            "document-test",
+            "demo-adjuster"
+        );
+        var duplicateStorageKey = $"existing-opaque-{Guid.NewGuid():N}";
+        await _fixture.SeedDocumentAsync(claim.Id, duplicateStorageKey);
+        var storage = new DuplicateKeyStorage(duplicateStorageKey);
+        using var factory = _fixture.CreateFactoryWithStorage(storage);
+        using var client = factory.CreateClient();
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent("%PDF-1.7\nbody"u8.ToArray()), "file", "failed.pdf");
+
+        using var response = await client.PostAsync(
+            $"/api/v1/claims/{claim.Id.Value}/documents",
+            content
+        );
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(duplicateStorageKey, storage.DeletedKey);
+        var problem = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("failed.pdf", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain(duplicateStorageKey, problem, StringComparison.Ordinal);
+        var documents = await _fixture.GetDocumentsAsync(claim.Id);
+        Assert.Single(documents);
+    }
 
     /// <summary>Returns an assigned claim and excludes records outside the demo adjuster's scope.</summary>
     [PostgreSqlFact]
@@ -440,6 +656,14 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         using var response = await client.GetAsync("/api/v1/claims");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var documentsResponse = await client.GetAsync(
+            $"/api/v1/claims/{Guid.NewGuid()}/documents"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, documentsResponse.StatusCode);
+        using var downloadResponse = await client.GetAsync(
+            $"/api/v1/claims/{Guid.NewGuid()}/documents/{Guid.NewGuid()}"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, downloadResponse.StatusCode);
     }
 
     /// <summary>Publishes the approved operation IDs, response bodies and ETag metadata.</summary>
@@ -805,6 +1029,99 @@ public sealed class ClaimsQueryApiTests : IClassFixture<ClaimsQueryApiFixture>
         Assert.Equal("string", errorValues.GetProperty("items").GetProperty("type").GetString());
     }
 
+    /// <summary>OpenAPI describes the authorized document download as binary octet-stream.</summary>
+    [PostgreSqlFact]
+    public async Task OpenApiDocument_DescribesDocumentDownloadContract()
+    {
+        using var response = await _fixture.Client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var operation = document
+            .RootElement.GetProperty("paths")
+            .GetProperty("/api/v1/claims/{claimId}/documents/{documentId}")
+            .GetProperty("get");
+        Assert.Equal("downloadClaimDocument", operation.GetProperty("operationId").GetString());
+        var binarySchema = operation
+            .GetProperty("responses")
+            .GetProperty("200")
+            .GetProperty("content")
+            .GetProperty("application/octet-stream")
+            .GetProperty("schema");
+        Assert.Equal("string", binarySchema.GetProperty("type").GetString());
+        Assert.Equal("binary", binarySchema.GetProperty("format").GetString());
+        var headers = operation.GetProperty("responses").GetProperty("200").GetProperty("headers");
+        Assert.True(headers.TryGetProperty("Content-Disposition", out _));
+        Assert.Equal(
+            "nosniff",
+            headers
+                .GetProperty("X-Content-Type-Options")
+                .GetProperty("schema")
+                .GetProperty("enum")[0]
+                .GetString()
+        );
+
+        var upload = document
+            .RootElement.GetProperty("paths")
+            .GetProperty("/api/v1/claims/{claimId}/documents")
+            .GetProperty("post");
+        Assert.Equal("uploadClaimDocument", upload.GetProperty("operationId").GetString());
+        var uploadSchema = upload
+            .GetProperty("requestBody")
+            .GetProperty("content")
+            .GetProperty("multipart/form-data")
+            .GetProperty("schema");
+        Assert.Contains(
+            "file",
+            uploadSchema.GetProperty("required").EnumerateArray().Select(item => item.GetString())
+        );
+        Assert.Equal(
+            "binary",
+            uploadSchema
+                .GetProperty("properties")
+                .GetProperty("file")
+                .GetProperty("format")
+                .GetString()
+        );
+        Assert.Equal(
+            500,
+            uploadSchema
+                .GetProperty("properties")
+                .GetProperty("description")
+                .GetProperty("maxLength")
+                .GetInt32()
+        );
+        var documentResponseSchemaReference = upload
+            .GetProperty("responses")
+            .GetProperty("201")
+            .GetProperty("content")
+            .GetProperty("application/json")
+            .GetProperty("schema")
+            .GetProperty("$ref")
+            .GetString()!;
+        var documentSchema = document
+            .RootElement.GetProperty("components")
+            .GetProperty("schemas")
+            .GetProperty(documentResponseSchemaReference.Split('/').Last());
+        var requiredDocumentProperties = documentSchema
+            .GetProperty("required")
+            .EnumerateArray()
+            .Select(item => item.GetString())
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("documentId", requiredDocumentProperties);
+        Assert.Contains("fileName", requiredDocumentProperties);
+        Assert.Contains("mediaType", requiredDocumentProperties);
+        Assert.Contains("sizeBytes", requiredDocumentProperties);
+        Assert.Contains("uploadedAt", requiredDocumentProperties);
+        Assert.Contains(
+            "description",
+            documentSchema.GetProperty("properties").EnumerateObject().Select(item => item.Name)
+        );
+        Assert.Contains(
+            "uploadedBy",
+            documentSchema.GetProperty("properties").EnumerateObject().Select(item => item.Name)
+        );
+    }
+
     private static JsonElement ResolveSchemaDefinition(JsonElement schema, JsonDocument document)
     {
         JsonElement reference;
@@ -847,6 +1164,11 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
 {
     private readonly WebApplicationFactory<Program>? _factory;
     private readonly string? _connectionString;
+    private readonly string _documentStoragePath = Path.Combine(
+        Path.GetTempPath(),
+        "protectyou-claim-documents",
+        Guid.NewGuid().ToString("N")
+    );
 
     /// <summary>Initializes a test host using the externally configured PostgreSQL test connection.</summary>
     public ClaimsQueryApiFixture()
@@ -867,6 +1189,7 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
                         new Dictionary<string, string?>
                         {
                             ["ConnectionStrings:ClaimsDatabase"] = _connectionString,
+                            ["Documents:Storage:RootPath"] = _documentStoragePath,
                         }
                     )
             );
@@ -900,6 +1223,7 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
                         new Dictionary<string, string?>
                         {
                             ["ConnectionStrings:ClaimsDatabase"] = connectionString,
+                            ["Documents:Storage:RootPath"] = _documentStoragePath,
                         }
                     )
             );
@@ -973,6 +1297,68 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
         return await queries.GetAsync(adjusterId);
     }
 
+    /// <summary>Creates a development API host with test-controlled private storage.</summary>
+    public WebApplicationFactory<Program> CreateFactoryWithStorage(IPrivateDocumentStorage storage)
+    {
+        var connectionString = _connectionString
+            ?? throw new InvalidOperationException(
+                "Set ConnectionStrings__ClaimsDatabase to a dedicated PostgreSQL test database."
+            );
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration(
+                (_, configuration) =>
+                    configuration.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["ConnectionStrings:ClaimsDatabase"] = connectionString,
+                            ["Documents:Storage:RootPath"] = _documentStoragePath,
+                        }
+                    )
+            );
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPrivateDocumentStorage>();
+                services.AddSingleton<IPrivateDocumentStorage>(storage);
+            });
+        });
+    }
+
+    /// <summary>Adds claim-owned document metadata using a caller-selected test storage key.</summary>
+    public async Task SeedDocumentAsync(ClaimId claimId, string storageKey)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
+        var claim = await db.LoadClaimAsync(claimId);
+        Assert.NotNull(claim);
+        claim.AddDocument(
+            new ClaimDocument(
+                Guid.NewGuid(),
+                claim.Id,
+                storageKey,
+                "existing.pdf",
+                "application/pdf",
+                12,
+                DateTimeOffset.UtcNow,
+                "demo-adjuster"
+            ),
+            claim.Version
+        );
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Returns claim metadata without loading document content.</summary>
+    public async Task<ClaimDocument[]> GetDocumentsAsync(ClaimId claimId)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
+        return await db
+            .ClaimDocuments.AsNoTracking()
+            .Where(document => document.ClaimId == claimId)
+            .ToArrayAsync();
+    }
+
     /// <summary>Returns claim IDs in PostgreSQL order for a duplicate-reference test fixture.</summary>
     public async Task<Guid[]> GetClaimIdsOrderedByIdAsync(string reference)
     {
@@ -1023,6 +1409,64 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
     {
         Client.Dispose();
         _factory?.Dispose();
+        if (Directory.Exists(_documentStoragePath))
+        {
+            Directory.Delete(_documentStoragePath, recursive: true);
+        }
         return Task.CompletedTask;
     }
+}
+
+internal sealed class DuplicateKeyStorage(string key) : IPrivateDocumentStorage
+{
+    public string? DeletedKey { get; private set; }
+
+    public Task<string> WriteAsync(Stream content, CancellationToken cancellationToken) =>
+        Task.FromResult(key);
+
+    public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream?>(null);
+
+    public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
+    {
+        DeletedKey = storageKey;
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FailingReadStream : Stream
+{
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => 0;
+    public override long Position
+    {
+        get => 0;
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        throw new IOException("Injected read failure");
+
+    public override ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default
+    ) => ValueTask.FromException<int>(new IOException("Injected read failure"));
+
+    public override Task<int> ReadAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken
+    ) => Task.FromException<int>(new IOException("Injected read failure"));
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Flush() => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) =>
+        throw new NotSupportedException();
 }
