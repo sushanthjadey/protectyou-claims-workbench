@@ -131,3 +131,23 @@ No claims business endpoints, entities, repositories, persistence configuration 
 **API response metadata:** Keep the existing `ClaimDocument` schema; `uploadedAt`, `uploadedBy`, and `description` are populated from persisted data, while storage keys are never exposed.
 
 **Validation:** `dotnet build ProtectYou.Claims.sln --no-restore` succeeded with 0 warnings and 0 errors. `dotnet test ProtectYou.Claims.sln --no-build --no-restore --verbosity quiet` passed 42 unit tests and 41 PostgreSQL integration tests against the running Docker PostgreSQL 17 service. `dotnet csharpier check` passed for the BE-07 C# files; `dotnet format style ProtectYou.Claims.sln --verify-no-changes --no-restore` passed. Migration application was verified by the integration fixture against the existing test database. See the AI Working Journal for exact commands and limits.
+
+## BE-08 Repairer Communications — approved implementation scope
+
+**Human decision:** On 2026-12-14, the user approved the record-only communication scope for BE-08, based on FR-005/FR-013, AC-016/AC-017 and the canonical OpenAPI operations. Communications are internal records; no email, portal or other external delivery is performed.
+
+**Operations:** Implement only canonical `POST /claims/{claimId}/communications` and `GET /claims/{claimId}/communications`. Do not change canonical OpenAPI or add communication modification/deletion or delivery operations.
+
+**Acceptance criteria:**
+
+1. Creation accepts the canonical `repairerReference`, `channel`, `direction`, optional `subject`, `summary` and optional `occurredAt` fields. Required fields and canonical subject/summary length limits are validated; direction is exactly `inbound` or `outbound`.
+2. The record persists claim association, repairer reference and interaction details, UTC occurrence time, server recording time and trusted recording adjuster identity. When `occurredAt` is omitted, the server supplies the current UTC time.
+3. Creation updates the claim aggregate version and persists the claim-owned communication row in one EF Core save/transaction. A failed claim save does not leave a detached communication row.
+4. History checks claim assignment and returns only communications for that claim, ordered by occurrence time ascending and communication ID as a stable tie-breaker. Queries are asynchronous, cancellation-aware and project only response fields.
+5. Errors use the API Problem Details format with trace ID and do not leak exception details. Missing and out-of-scope claims both return 404.
+6. Routes are mapped only in Development using the fixed demo adjuster until production authentication and authorization are configured.
+7. Unit and PostgreSQL integration tests cover domain validation, creation, association, chronological history, assigned-claim scope, missing claims, invalid fields, and required response metadata.
+
+**Persistence migration:** Existing pre-BE-08 communication rows lack summary and recording metadata. The migration backfills an explicit “summary not captured” placeholder, uses the existing occurrence timestamp as the best available recorded timestamp, and marks the recorder as `unknown`. New API-created records always persist their supplied summary and actual server recording metadata.
+
+**Contract:** Canonical OpenAPI remains unchanged. `deliveryStatus` is omitted because no delivery integration exists. The optional `Idempotency-Key` header remains as declared in OpenAPI; deduplication semantics are not defined by this approved scope and are not claimed as implemented.

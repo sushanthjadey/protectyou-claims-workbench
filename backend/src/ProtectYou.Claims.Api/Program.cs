@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using ProtectYou.Claims.Api.Claims;
 using ProtectYou.Claims.Api.Documents;
+using ProtectYou.Claims.Application.Claims.Communications;
 using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Application.Documents;
@@ -47,6 +48,8 @@ builder.Services.AddOpenApi(options =>
                     or "listClaimDocuments"
                     or "uploadClaimDocument"
                     or "downloadClaimDocument"
+                    or "listClaimCommunications"
+                    or "createClaimCommunication"
             )
             {
                 var document = context.Document;
@@ -177,6 +180,55 @@ builder.Services.AddOpenApi(options =>
                             break;
                     }
                 }
+            }
+
+            if (operation.OperationId == "createClaimCommunication")
+            {
+                var idempotencyKey = operation
+                    .Parameters?.OfType<OpenApiParameter>()
+                    .FirstOrDefault(parameter =>
+                        parameter.Name == "Idempotency-Key"
+                        && parameter.In == ParameterLocation.Header
+                    );
+                if (idempotencyKey?.Schema is OpenApiSchema idempotencyKeySchema)
+                {
+                    idempotencyKeySchema.MaxLength = 100;
+                }
+
+                if (
+                    operation.RequestBody?.Content?.TryGetValue("application/json", out var content)
+                    == true
+                )
+                {
+                    content.Schema = CreateCommunicationRequestSchema();
+                }
+
+                if (
+                    operation.Responses?.TryGetValue("201", out var created) == true
+                    && created is OpenApiResponse createdResponse
+                    && createdResponse.Content?.TryGetValue(
+                        "application/json",
+                        out var createdContent
+                    ) == true
+                )
+                {
+                    createdContent.Schema = CreateClaimCommunicationSchema();
+                }
+            }
+
+            if (
+                operation.OperationId == "listClaimCommunications"
+                && operation.Responses?.TryGetValue("200", out var listed) == true
+                && listed is OpenApiResponse listResponse
+                && listResponse.Content?.TryGetValue("application/json", out var listContent)
+                    == true
+            )
+            {
+                listContent.Schema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = CreateClaimCommunicationSchema(),
+                };
             }
 
             if (operation.OperationId == "uploadClaimDocument")
@@ -395,6 +447,41 @@ builder.Services.AddOpenApi(options =>
                 SetPropertyNonNullable(openApiSchema, "actorDisplay");
                 SetPropertyNonNullable(openApiSchema, "summary");
             }
+            else if (responseType == typeof(CreateCommunicationRequest))
+            {
+                SetRequiredProperties(openApiSchema, "channel", "direction", "summary");
+                SetPropertyNonNullable(openApiSchema, "repairerReference");
+                SetPropertyNonNullable(openApiSchema, "subject");
+                SetPropertyNonNullable(openApiSchema, "occurredAt");
+                if (
+                    openApiSchema.Properties?.TryGetValue("subject", out var subjectSchema) == true
+                    && subjectSchema is OpenApiSchema subject
+                )
+                {
+                    subject.MaxLength = 200;
+                }
+                if (
+                    openApiSchema.Properties?.TryGetValue("summary", out var summarySchema) == true
+                    && summarySchema is OpenApiSchema summary
+                )
+                {
+                    summary.MaxLength = 5000;
+                }
+            }
+            else if (responseType == typeof(ClaimCommunicationResponse))
+            {
+                SetRequiredProperties(
+                    openApiSchema,
+                    "communicationId",
+                    "recordedAt",
+                    "channel",
+                    "direction",
+                    "summary"
+                );
+                SetPropertyNonNullable(openApiSchema, "repairerReference");
+                SetPropertyNonNullable(openApiSchema, "subject");
+                SetPropertyNonNullable(openApiSchema, "occurredAt");
+            }
             else if (responseType == typeof(ClaimDocumentResponse))
             {
                 SetRequiredProperties(
@@ -442,6 +529,73 @@ static OpenApiSchema CreateProblemDetailsSchema() =>
                     Type = JsonSchemaType.Array,
                     Items = new OpenApiSchema { Type = JsonSchemaType.String },
                 },
+            },
+        },
+    };
+
+static OpenApiSchema CreateCommunicationRequestSchema() =>
+    new()
+    {
+        Type = JsonSchemaType.Object,
+        Required = new HashSet<string>(["channel", "direction", "summary"], StringComparer.Ordinal),
+        Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+        {
+            ["repairerReference"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["channel"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["direction"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [JsonValue.Create("inbound")!, JsonValue.Create("outbound")!],
+            },
+            ["subject"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 200 },
+            ["summary"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 5000 },
+            ["occurredAt"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "date-time",
+            },
+        },
+    };
+
+static OpenApiSchema CreateClaimCommunicationSchema() =>
+    new()
+    {
+        Type = JsonSchemaType.Object,
+        Required = new HashSet<string>(
+            ["communicationId", "recordedAt", "channel", "direction", "summary"],
+            StringComparer.Ordinal
+        ),
+        Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+        {
+            ["communicationId"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "uuid",
+            },
+            ["repairerReference"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["channel"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["direction"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [JsonValue.Create("inbound")!, JsonValue.Create("outbound")!],
+            },
+            ["subject"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 200 },
+            ["summary"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 5000 },
+            ["occurredAt"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "date-time",
+            },
+            ["recordedAt"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "date-time",
+            },
+            ["recordedBy"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["deliveryStatus"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Description = "Only meaningful if an actual delivery integration exists.",
             },
         },
     };
@@ -536,6 +690,7 @@ if (app.Environment.IsDevelopment())
     {
         app.MapClaimsQueryEndpoints(ClaimsDemoIdentity.AdjusterId);
         app.MapClaimsLifecycleEndpoints(ClaimsDemoIdentity.AdjusterId);
+        app.MapClaimCommunicationEndpoints(ClaimsDemoIdentity.AdjusterId);
         app.MapWorkbenchSummaryEndpoints(ClaimsDemoIdentity.AdjusterId);
         var storageRoot = builder.Configuration["Documents:Storage:RootPath"];
         if (string.IsNullOrWhiteSpace(storageRoot))

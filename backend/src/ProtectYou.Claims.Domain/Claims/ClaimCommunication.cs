@@ -10,7 +10,12 @@ public sealed class ClaimCommunication
         CommunicationDirection direction,
         string channel,
         DateTimeOffset occurredAt,
-        Guid? repairerId = null
+        Guid? repairerId,
+        string? repairerReference,
+        string? subject,
+        string summary,
+        DateTimeOffset recordedAt,
+        string recordedBy
     )
     {
         if (id == Guid.Empty)
@@ -33,6 +38,17 @@ public sealed class ClaimCommunication
 
         ArgumentException.ThrowIfNullOrWhiteSpace(channel);
         Claim.RequireUtc(occurredAt, nameof(occurredAt));
+        Claim.RequireUtc(recordedAt, nameof(recordedAt));
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        ArgumentException.ThrowIfNullOrWhiteSpace(recordedBy);
+        if (subject?.Length > 200)
+        {
+            throw new ArgumentOutOfRangeException(nameof(subject));
+        }
+        if (summary.Length > 5000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(summary));
+        }
 
         Id = id;
         ClaimId = claimId;
@@ -40,6 +56,11 @@ public sealed class ClaimCommunication
         Channel = channel.Trim();
         OccurredAt = occurredAt;
         RepairerId = repairerId;
+        RepairerReference = NormalizeOptional(repairerReference);
+        Subject = NormalizeOptional(subject);
+        Summary = summary.Trim();
+        RecordedAt = recordedAt;
+        RecordedBy = recordedBy.Trim();
     }
 
     /// <summary>The communication identity.</summary>
@@ -59,4 +80,22 @@ public sealed class ClaimCommunication
 
     /// <summary>The associated repairer, when one is known.</summary>
     public Guid? RepairerId { get; }
+
+    /// <summary>The repairer reference supplied with this recorded interaction.</summary>
+    public string? RepairerReference { get; }
+
+    /// <summary>The optional interaction subject.</summary>
+    public string? Subject { get; }
+
+    /// <summary>A short summary of the interaction; this record does not send a message.</summary>
+    public string Summary { get; }
+
+    /// <summary>The UTC instant at which this record was saved.</summary>
+    public DateTimeOffset RecordedAt { get; }
+
+    /// <summary>The adjuster identity that recorded this interaction.</summary>
+    public string RecordedBy { get; }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
