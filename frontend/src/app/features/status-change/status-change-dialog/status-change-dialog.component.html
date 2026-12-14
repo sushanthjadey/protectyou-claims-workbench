@@ -29,6 +29,14 @@
 
   @if (error(); as problem) {
     <py-alert kind="error" [title]="problem.title">{{ problem.detail }}</py-alert>
+    @if (refreshRequired()) {
+      <div class="conflict-refresh" role="group" aria-label="Resolve stale claim version">
+        <p>The claim changed since it was opened. Refresh before trying another update.</p>
+        <button class="button button--secondary" type="button" (click)="refreshClaim()">
+          Refresh claim
+        </button>
+      </div>
+    }
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>

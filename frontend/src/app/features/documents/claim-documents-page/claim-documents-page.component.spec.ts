@@ -85,6 +85,11 @@ describe('ClaimDocumentsPage', () => {
     const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(['%PDF-1.7'], 'new-report.pdf', { type: 'application/pdf' });
     Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      writable: true,
+      value: 'C:\\fakepath\\new-report.pdf',
+    });
     input.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
@@ -130,6 +135,37 @@ describe('ClaimDocumentsPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Documents unavailable');
     expect(fixture.nativeElement.textContent).toContain('Claim documents could not be loaded.');
+  });
+
+
+  it('resets the native file picker after a successful upload so the same file can be selected again', async () => {
+    const uploaded = {
+      documentId: 'document-new',
+      fileName: 'new-report.pdf',
+      mediaType: 'application/pdf',
+      sizeBytes: 8,
+      uploadedAt: '2026-12-14T12:00:00Z',
+    };
+    provider.uploadDocument = () => of(uploaded);
+    openUploadForm();
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['%PDF-1.7'], 'new-report.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      writable: true,
+      value: 'C:\\fakepath\\new-report.pdf',
+    });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(input.value).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('Document uploaded.');
   });
 
   function openUploadForm(): void {

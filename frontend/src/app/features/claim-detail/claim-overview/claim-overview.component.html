@@ -55,34 +55,34 @@
           <div>
             <dt>Reserve</dt>
             <dd>
-              {{
-                exposure.reserveAmount !== undefined && exposure.currencyCode
-                  ? (exposure.reserveAmount
-                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
-                  : 'Not supplied'
-              }}
+              @if (exposure.reserveAmount !== undefined && exposure.currencyCode) {
+                {{ exposure.reserveAmount | number: '1.0-8' }}
+                <span class="currency-code">{{ exposure.currencyCode }}</span>
+              } @else {
+                Not supplied
+              }
             </dd>
           </div>
           <div>
             <dt>Paid</dt>
             <dd>
-              {{
-                exposure.paidAmount !== undefined && exposure.currencyCode
-                  ? (exposure.paidAmount
-                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
-                  : 'Not supplied'
-              }}
+              @if (exposure.paidAmount !== undefined && exposure.currencyCode) {
+                {{ exposure.paidAmount | number: '1.0-8' }}
+                <span class="currency-code">{{ exposure.currencyCode }}</span>
+              } @else {
+                Not supplied
+              }
             </dd>
           </div>
           <div>
             <dt>Recovery</dt>
             <dd>
-              {{
-                exposure.recoveryAmount !== undefined && exposure.currencyCode
-                  ? (exposure.recoveryAmount
-                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
-                  : 'Not supplied'
-              }}
+              @if (exposure.recoveryAmount !== undefined && exposure.currencyCode) {
+                {{ exposure.recoveryAmount | number: '1.0-8' }}
+                <span class="currency-code">{{ exposure.currencyCode }}</span>
+              } @else {
+                Not supplied
+              }
             </dd>
           </div>
           <div>

@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -57,4 +57,48 @@ describe('problemDetailsInterceptor', () => {
       detail: 'The request could not be completed. Try again.',
     });
   });
+  it('extracts safe Problem Details from a failed blob download', async () => {
+    const response = firstValueFrom(
+      TestBed.inject(HttpClient).get('/api/v1/claims/claim-1/documents/document-1', {
+        responseType: 'blob',
+      }),
+    );
+    http.expectOne('/api/v1/claims/claim-1/documents/document-1').flush(
+      new Blob(
+        [JSON.stringify({ title: 'Document unavailable', detail: 'Access is not permitted.' })],
+        { type: 'application/problem+json' },
+      ),
+      {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: new HttpHeaders({ 'Content-Type': 'application/problem+json' }),
+      },
+    );
+
+    const error = await response.catch((reason: unknown) => reason as ApiProblemError);
+    expect(error).toBeInstanceOf(ApiProblemError);
+    expect(error).toMatchObject({
+      status: 403,
+      title: 'Document unavailable',
+      detail: 'Access is not permitted.',
+    });
+  });
+
+  it('does not expose untrusted non-JSON blob response content', async () => {
+    const response = firstValueFrom(
+      TestBed.inject(HttpClient).get('/api/v1/claims/claim-1/documents/document-1', {
+        responseType: 'blob',
+      }),
+    );
+    http.expectOne('/api/v1/claims/claim-1/documents/document-1').flush(
+      new Blob(['sensitive server trace'], { type: 'text/plain' }),
+      { status: 500, statusText: 'Server Error' },
+    );
+
+    const error = await response.catch((reason: unknown) => reason as ApiProblemError);
+    expect(error).toBeInstanceOf(ApiProblemError);
+    expect(error.detail).toBe('The request could not be completed. Try again.');
+    expect(error.message).not.toContain('sensitive server trace');
+  });
+
 });

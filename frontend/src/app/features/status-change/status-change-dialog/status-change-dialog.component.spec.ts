@@ -20,9 +20,14 @@ const claim: ClaimDetailResponse = {
 describe('StatusChangeDialogComponent', () => {
   let fixture: ComponentFixture<StatusChangeDialogComponent>;
   let updateCalls: number;
+  let refreshCalls: number;
+  let updateError: ApiProblemError;
 
   beforeEach(async () => {
     updateCalls = 0;
+    refreshCalls = 0;
+    updateError = new ApiProblemError(503, 'Backend unavailable', 'Sample data is read-only.');
+
     await TestBed.configureTestingModule({
       imports: [StatusChangeDialogComponent],
       providers: [
@@ -31,9 +36,10 @@ describe('StatusChangeDialogComponent', () => {
           useValue: {
             updateStatus: () => {
               updateCalls += 1;
-              return throwError(
-                () => new ApiProblemError(503, 'Backend unavailable', 'Sample data is read-only.'),
-              );
+              return throwError(() => updateError);
+            },
+            retry: () => {
+              refreshCalls += 1;
             },
           },
         },
@@ -48,9 +54,7 @@ describe('StatusChangeDialogComponent', () => {
 
   it('offers only transitions allowed by the claim', () => {
     openDialog();
-    const select = (fixture.nativeElement as HTMLElement).querySelector(
-      '#target-status',
-    ) as HTMLSelectElement;
+    const select = fixture.nativeElement.querySelector('#target-status') as HTMLSelectElement;
     const options = Array.from(select.options).map((option) => option.textContent?.trim());
 
     expect(options).toEqual(['Choose a status', 'Approved']);
@@ -69,14 +73,8 @@ describe('StatusChangeDialogComponent', () => {
 
   it('surfaces sample-mode update errors without announcing a successful change', async () => {
     openDialog();
-    const select = fixture.nativeElement.querySelector('#target-status') as HTMLSelectElement;
-    select.value = 'Approved';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
-      new Event('submit', { bubbles: true, cancelable: true }),
-    );
-    fixture.detectChanges();
+    selectApprovedStatus();
+    submitForm();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -85,8 +83,42 @@ describe('StatusChangeDialogComponent', () => {
     expect(updateCalls).toBe(1);
   });
 
+  it('requires a claim refresh after an optimistic concurrency conflict', async () => {
+    updateError = new ApiProblemError(
+      412,
+      'Precondition failed',
+      'The claim has changed since it was loaded.',
+    );
+    openDialog();
+    selectApprovedStatus();
+    submitForm();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Refresh claim');
+    expect(fixture.nativeElement.textContent).toContain('The claim has changed since it was loaded.');
+    (fixture.nativeElement.querySelector('.conflict-refresh button') as HTMLButtonElement).click();
+
+    expect(refreshCalls).toBe(1);
+    expect(fixture.componentInstance.isOpen()).toBe(false);
+  });
+
   function openDialog(): void {
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  function selectApprovedStatus(): void {
+    const select = fixture.nativeElement.querySelector('#target-status') as HTMLSelectElement;
+    select.value = 'Approved';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function submitForm(): void {
+    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
     fixture.detectChanges();
   }
 });

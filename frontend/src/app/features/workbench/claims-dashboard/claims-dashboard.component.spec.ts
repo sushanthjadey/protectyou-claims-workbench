@@ -25,7 +25,7 @@ describe('ClaimsDashboardComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('uses the supplied status totals without implying unsupported aggregates', () => {
+  it('uses only summary totals and status counts supplied by the API', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
 
@@ -34,10 +34,19 @@ describe('ClaimsDashboardComponent', () => {
     expect(text).toContain('Under Review');
     expect(text).toContain('Closed');
     expect(text).not.toContain('Outstanding Liability');
-    expect(text).toContain('Claims by Market');
-    expect(text).toContain('Market counts are not available for this data source.');
+    expect(text).not.toContain('Claims by Market');
     expect(text).toContain('Recent Claims');
-    expect(text).not.toContain('statuses');
+  });
+
+  it('does not present an omitted status count as zero', () => {
+    fixture.componentRef.setInput('summary', { totalClaims: 8, countsByStatus: { Reported: 2 } });
+    fixture.detectChanges();
+
+    const metrics = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.metric'),
+    );
+    expect(metrics[1].textContent).toContain('2');
+    expect(metrics[2].textContent).toContain('Not supplied');
   });
 
   it('shows a status distribution diagram using the supplied counts', () => {
@@ -46,21 +55,6 @@ describe('ClaimsDashboardComponent', () => {
 
     expect(chart).not.toBeNull();
     expect(chart?.getAttribute('aria-label')).toBe('3 claims by status');
-  });
-
-  it('displays market percentages precisely enough to total 100 percent', () => {
-    fixture.componentRef.setInput('marketCounts', [
-      { marketCode: 'SAMPLE-A', count: 3, percentage: 37.5 },
-      { marketCode: 'SAMPLE-B', count: 3, percentage: 37.5 },
-      { marketCode: 'SAMPLE-C', count: 2, percentage: 25 },
-    ]);
-    fixture.detectChanges();
-    const percentageElements = fixture.nativeElement.querySelectorAll(
-      '.market-list__percentage',
-    ) as NodeListOf<HTMLElement>;
-    const percentages = Array.from(percentageElements, (element) => element.textContent?.trim());
-
-    expect(percentages).toEqual(['37.5%', '37.5%', '25.0%']);
   });
 
   it('links to the standalone work queue', () => {

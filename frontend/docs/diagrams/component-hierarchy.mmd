@@ -9,7 +9,7 @@ flowchart TD
 
   Outlet --> Home[WorkbenchHomeComponent]
   Home --> Dashboard[ClaimsDashboardComponent]
-  Dashboard --> MarketPanel["Claims by Market (complete mock dataset only)"]
+  Dashboard --> MarketPanel["Claims by Market (all assigned claim pages)"]
   Outlet --> Queue[ClaimsQueueComponent]
   Outlet --> Detail[ClaimDetailPageComponent]
   Detail --> Status[StatusChangeDialogComponent]
@@ -28,6 +28,10 @@ flowchart TD
   Comms --> Data
   Data --> Api[ApiClaimsDataProvider]
   Data --> Mock[MockClaimsDataProvider]
+  Api --> Http[Angular HttpClient]
+  Http --> ProblemDetails[Problem Details interceptor]
+  Http --> Proxy["Development proxy /api"]
+  Proxy --> Backend["Claims API /api/v1"]
 
   subgraph Shared UI
     Breadcrumbs[BreadcrumbsComponent]

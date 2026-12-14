@@ -119,6 +119,42 @@ describe('ClaimCommunicationsPage', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Sample data is read-only');
   });
 
+
+  it('includes an explicitly entered interaction date as an ISO UTC timestamp', async () => {
+    let capturedRequest: import('../../claims/data-access/claims.models').CreateCommunicationRequest | undefined;
+    const response = {
+      communicationId: 'communication-created',
+      channel: 'Phone',
+      direction: 'outbound' as const,
+      summary: 'Repairer confirmed inspection.',
+      occurredAt: '2026-12-14T12:00:00.000Z',
+      recordedAt: '2026-12-14T12:05:00.000Z',
+    };
+    provider.createCommunication = (_claimId, request) => {
+      capturedRequest = request;
+      return of(response);
+    };
+    openCommunicationForm();
+    setFieldValue('input[formControlName="channel"]', 'Phone');
+    setFieldValue('textarea[formControlName="summary"]', 'Repairer confirmed inspection.');
+    const dateField = fixture.nativeElement.querySelector(
+      '#communication-occurred-at',
+    ) as HTMLInputElement;
+    const localDateTime = '2026-12-14T12:00';
+    const expectedUtc = new Date(localDateTime).toISOString();
+    dateField.value = localDateTime;
+    dateField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(capturedRequest?.occurredAt).toBe(expectedUtc);
+    expect(fixture.nativeElement.textContent).toContain('Communication record created.');
+  });
+
   it('shows an empty state when no communication records exist', async () => {
     provider.getCommunications = () => of([]);
     fixture.componentInstance.retry();

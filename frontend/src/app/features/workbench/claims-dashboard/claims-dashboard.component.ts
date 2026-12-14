@@ -10,12 +10,6 @@ import {
   WorkbenchSummary,
 } from '../../claims/data-access/claims.models';
 
-export interface MarketClaimCount {
-  readonly marketCode: string;
-  readonly count: number;
-  readonly percentage: number;
-}
-
 const STATUS_COLORS: Readonly<Record<ClaimStatus, string>> = {
   Reported: 'var(--color-primary)',
   UnderReview: 'var(--color-warning)',
@@ -36,7 +30,6 @@ const STATUS_COLORS: Readonly<Record<ClaimStatus, string>> = {
 export class ClaimsDashboardComponent {
   readonly summary = input.required<WorkbenchSummary>();
   readonly recentClaims = input<readonly ClaimListItem[]>([]);
-  readonly marketCounts = input<readonly MarketClaimCount[]>([]);
   protected readonly claimIcon = claimTypeIcon;
 
   protected readonly headlineStatuses: readonly ClaimStatus[] = [
@@ -47,10 +40,12 @@ export class ClaimsDashboardComponent {
 
   protected readonly statusCounts = computed(() => {
     const counts = this.summary().countsByStatus ?? {};
-    return (Object.keys(counts) as ClaimStatus[]).map((status) => ({
-      status,
-      count: counts[status] ?? 0,
-    }));
+    return (Object.keys(counts) as ClaimStatus[])
+      .filter((status) => typeof counts[status] === 'number')
+      .map((status) => ({
+        status,
+        count: counts[status],
+      }));
   });
   protected readonly statusChartTotal = computed(() =>
     this.statusCounts().reduce((total, entry) => total + entry.count, 0),
@@ -76,8 +71,9 @@ export class ClaimsDashboardComponent {
     return `conic-gradient(${segments.join(', ')})`;
   });
 
-  protected countFor(status: ClaimStatus): number {
-    return this.summary().countsByStatus?.[status] ?? 0;
+  protected countFor(status: ClaimStatus): number | null {
+    const value = this.summary().countsByStatus?.[status];
+    return typeof value === 'number' ? value : null;
   }
 
   protected labelFor(status: string): string {

@@ -77,6 +77,22 @@
           </div>
 
           <div class="field">
+            <label class="field-label" for="communication-occurred-at">
+              Occurred at <span class="optional">Optional</span>
+            </label>
+            <input
+              id="communication-occurred-at"
+              class="form-control"
+              type="datetime-local"
+              formControlName="occurredAt"
+              aria-describedby="communication-occurred-at-hint"
+            />
+            <p id="communication-occurred-at-hint" class="field-hint">
+              Uses your local time and is sent to the API as UTC. Leave blank to use the server time.
+            </p>
+          </div>
+
+          <div class="field">
             <label class="field-label" for="communication-subject"
               >Subject <span class="optional">Optional</span></label
             >

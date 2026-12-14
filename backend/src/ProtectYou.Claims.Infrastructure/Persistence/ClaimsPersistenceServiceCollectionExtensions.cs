@@ -4,6 +4,7 @@ using ProtectYou.Claims.Application.Claims.Communications;
 using ProtectYou.Claims.Application.Claims.Lifecycle;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Application.Documents;
+using ProtectYou.Claims.Application.Markets;
 using ProtectYou.Claims.Infrastructure.Documents;
 
 namespace ProtectYou.Claims.Infrastructure.Persistence;
@@ -25,6 +26,7 @@ public static class ClaimsPersistenceServiceCollectionExtensions
         services.AddScoped<IClaimLifecycleService, ClaimsLifecycleService>();
         services.AddScoped<IClaimCommunicationService, ClaimCommunicationService>();
         services.AddScoped<IWorkbenchSummaryQueryService, WorkbenchSummaryQueryService>();
+        services.AddScoped<IMarketsQueryService, MarketsQueryService>();
         services.AddScoped<IClaimDocumentService, ClaimDocumentService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;
