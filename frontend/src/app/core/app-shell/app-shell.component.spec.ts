@@ -27,11 +27,20 @@ describe('AppShell', () => {
     expect(component).toBeTruthy();
   });
 
-  it('identifies demo mode without a large read-only notice tile', () => {
+  it('does not label the API-backed Development environment as demo mode', () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.demo-badge')?.textContent).toContain('Demo data');
+    expect(fixture.nativeElement.querySelector('.demo-badge')).toBeNull();
     expect(fixture.nativeElement.querySelector('py-alert')).toBeNull();
+  });
+
+  it('provides a keyboard skip link to the main content landmark', () => {
+    fixture.detectChanges();
+    const skipLink = fixture.nativeElement.querySelector('.skip-link') as HTMLAnchorElement;
+    const main = fixture.nativeElement.querySelector('#main-content') as HTMLElement;
+
+    expect(skipLink.getAttribute('href')).toBe('#main-content');
+    expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
   it('shows the reference navigation items without exposing unapproved routes', () => {
@@ -82,6 +91,23 @@ describe('AppShell', () => {
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.nativeElement.querySelector('.sidebar').classList).toContain('sidebar--open');
+  });
+
+
+  it('closes mobile navigation with Escape and restores focus to the toggle', () => {
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('.navigation-toggle') as HTMLButtonElement;
+    toggle.click();
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.nativeElement.querySelector('.sidebar').classList).not.toContain(
+      'sidebar--open',
+    );
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('keeps the local identity avatar and labels in a readable layout', () => {

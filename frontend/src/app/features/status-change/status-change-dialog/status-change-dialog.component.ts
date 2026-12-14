@@ -38,6 +38,7 @@ export class StatusChangeDialogComponent {
   readonly isOpen = signal(false);
   readonly saving = signal(false);
   readonly error = signal<ApiProblemError | null>(null);
+  readonly refreshRequired = signal(false);
   readonly form = new FormGroup({
     targetStatus: new FormControl<ClaimStatus | ''>('', {
       nonNullable: true,
@@ -48,6 +49,7 @@ export class StatusChangeDialogComponent {
 
   openDialog(): void {
     this.error.set(null);
+    this.refreshRequired.set(false);
     this.form.reset({ targetStatus: '', reason: '' });
     this.isOpen.set(true);
     const dialog = this.dialog?.nativeElement;
@@ -70,6 +72,11 @@ export class StatusChangeDialogComponent {
   onClose(): void {
     this.isOpen.set(false);
     this.trigger?.nativeElement.focus();
+  }
+
+  refreshClaim(): void {
+    this.store.retry();
+    this.closeDialog();
   }
 
   labelForStatus(status: string): string {
@@ -105,15 +112,16 @@ export class StatusChangeDialogComponent {
           this.closeDialog();
         }),
         catchError((error: unknown) => {
-          this.error.set(
+          const problem =
             error instanceof ApiProblemError
               ? error
               : new ApiProblemError(
                   500,
                   'Status not updated',
                   'The status could not be updated. Try again.',
-                ),
-          );
+                );
+          this.error.set(problem);
+          this.refreshRequired.set(problem.status === 412);
           return EMPTY;
         }),
         takeUntilDestroyed(this.destroyRef),

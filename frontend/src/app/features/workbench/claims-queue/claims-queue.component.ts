@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -67,7 +67,6 @@ const CLAIM_STATUSES: readonly ClaimStatus[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AlertComponent,
-    CurrencyPipe,
     DatePipe,
     DecimalPipe,
     EmptyStateComponent,
@@ -251,7 +250,9 @@ export class ClaimsQueueComponent {
     const direction = params.get('direction');
     return {
       search: (params.get('search') ?? '').slice(0, 100),
-      status: params.get('status') ?? '',
+      status: CLAIM_STATUSES.includes(params.get('status') as ClaimStatus)
+        ? (params.get('status') as ClaimStatus)
+        : '',
       claimType: (params.get('claimType') ?? '').slice(0, 100),
       marketCode: (params.get('marketCode') ?? '').slice(0, 10),
       page: Number.isInteger(page) && page > 0 ? page : 1,

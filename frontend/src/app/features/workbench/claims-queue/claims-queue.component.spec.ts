@@ -56,7 +56,7 @@ describe('ClaimsQueueComponent', () => {
     expect(iconForType('Property')).toBe('home');
   });
 
-  it('shows each reserve with its currency symbol and code', async () => {
+  it('shows each reserve with its exact displayed decimal precision and currency code', async () => {
     await mount();
     const rowFor = (reference: string) =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')).find((row) =>
@@ -64,14 +64,24 @@ describe('ClaimsQueueComponent', () => {
       );
 
     expect(rowFor('DEMO-1004589')?.querySelector('.currency-amount')?.textContent?.trim()).toBe(
-      '$18,500.00 USD',
+      '18,500 USD',
     );
     expect(rowFor('DEMO-1004587')?.querySelector('.currency-amount')?.textContent?.trim()).toBe(
-      '€76,400.00 EUR',
+      '76,400 EUR',
     );
     expect(rowFor('DEMO-1004586')?.querySelector('.currency-amount')?.textContent?.trim()).toBe(
-      '£9,800.00 GBP',
+      '9,800 GBP',
     );
+  });
+
+
+  it('provides a keyboard-accessible named region for horizontally scrollable claim results', async () => {
+    await mount();
+    const scrollRegion = fixture.nativeElement.querySelector('.table-scroll') as HTMLElement;
+
+    expect(scrollRegion.getAttribute('role')).toBe('region');
+    expect(scrollRegion.getAttribute('aria-label')).toBe('Claims results');
+    expect(scrollRegion.getAttribute('tabindex')).toBe('0');
   });
 
   it('applies search and structured filters to the claims list', async () => {

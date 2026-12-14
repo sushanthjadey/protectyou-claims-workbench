@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, EMPTY, finalize, map, of, switchMap, take, tap } from 'rxjs';
@@ -45,6 +45,8 @@ export class ClaimDocumentsPage {
   private readonly data = inject<ClaimsDataProvider>(CLAIMS_DATA_PROVIDER);
   private claimId = '';
 
+  @ViewChild('documentFileInput') private documentFileInput?: ElementRef<HTMLInputElement>;
+
   protected readonly documents = signal<readonly ClaimDocument[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<ApiProblemError | null>(null);
@@ -55,6 +57,7 @@ export class ClaimDocumentsPage {
   protected readonly uploadError = signal<ApiProblemError | null>(null);
   protected readonly uploadNotice = signal<string | null>(null);
   protected readonly downloadError = signal<ApiProblemError | null>(null);
+  protected readonly downloadingDocumentId = signal<string | null>(null);
   protected readonly form = new FormGroup({
     description: new FormControl('', {
       nonNullable: true,
@@ -69,6 +72,7 @@ export class ClaimDocumentsPage {
         tap((claimId) => {
           this.claimId = claimId;
           this.selectedFile.set(null);
+          if (this.documentFileInput) this.documentFileInput.nativeElement.value = '';
           this.fileError.set(null);
           this.uploadError.set(null);
           this.uploadNotice.set(null);
@@ -133,6 +137,7 @@ export class ClaimDocumentsPage {
         tap((document) => {
           this.documents.update((documents) => [document, ...documents]);
           this.selectedFile.set(null);
+          if (this.documentFileInput) this.documentFileInput.nativeElement.value = '';
           this.fileError.set(null);
           this.form.reset({ description: '' });
           this.uploadOpen.set(false);
@@ -151,7 +156,10 @@ export class ClaimDocumentsPage {
   }
 
   download(document: ClaimDocument): void {
+    if (this.downloadingDocumentId()) return;
+
     this.downloadError.set(null);
+    this.downloadingDocumentId.set(document.documentId);
     this.data
       .downloadDocument(this.claimId, document.documentId)
       .pipe(
@@ -163,6 +171,7 @@ export class ClaimDocumentsPage {
           );
           return EMPTY;
         }),
+        finalize(() => this.downloadingDocumentId.set(null)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
@@ -221,10 +230,20 @@ export class ClaimDocumentsPage {
   private saveFile(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
+    const safeName = fileName
+      .normalize('NFKC')
+      .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_')
+      .replace(/^\.+/, '')
+      .trim();
     anchor.href = url;
-    anchor.download = fileName.replace(/[\\/:*?"<>|]/g, '_');
+    anchor.download = safeName || 'claim-document';
+    anchor.rel = 'noopener';
+    anchor.hidden = true;
+    document.body.append(anchor);
     anchor.click();
-    URL.revokeObjectURL(url);
+    anchor.remove();
+    // Revoke after the browser has had an opportunity to consume the object URL.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 
   private asProblem(error: unknown, title: string, detail: string): ApiProblemError {

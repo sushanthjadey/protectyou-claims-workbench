@@ -22,7 +22,13 @@
             "
           />
         </span>
-        <span class="metric__value">{{ countFor(status) | number }}</span>
+        <span class="metric__value">
+          @if (countFor(status) !== null) {
+            {{ countFor(status) | number }}
+          } @else {
+            <span class="metric__unknown">Not supplied</span>
+          }
+        </span>
         <span class="metric__label">{{ labelFor(status) }}</span>
       </article>
     }
@@ -89,28 +95,5 @@
       }
     </section>
 
-    <section class="summary-panel market-panel" aria-labelledby="market-summary-title">
-      <div class="panel-heading">
-        <h3 id="market-summary-title">Claims by Market</h3>
-      </div>
-      @if (marketCounts().length) {
-        <ul class="market-list">
-          @for (market of marketCounts(); track market.marketCode) {
-            <li>
-              <span class="market-list__name">{{ market.marketCode }}</span>
-              <span class="market-list__bar" aria-hidden="true">
-                <span [style.width.%]="market.percentage"></span>
-              </span>
-              <span class="market-list__percentage"
-                >{{ market.percentage | number: '1.1-1' }}%</span
-              >
-              <strong>{{ market.count | number }}</strong>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="panel-empty">Market counts are not available for this data source.</p>
-      }
-    </section>
   </div>
 </section>

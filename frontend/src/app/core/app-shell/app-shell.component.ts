@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, ViewChild, inject, signal } from '@angular/core';
 import {
   NavigationEnd,
   Params,
@@ -24,6 +24,7 @@ export class AppShellComponent {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly isMockData = environment.useMockData;
   protected readonly navigationOpen = signal(false);
+  @ViewChild('navigationToggle') private navigationToggle?: ElementRef<HTMLButtonElement>;
   protected readonly claimId = signal(this.claimIdFromUrl(this.router.url));
   protected readonly claimNavigationParams = signal(
     this.safeClaimParams(this.router.parseUrl(this.router.url).queryParams),
@@ -47,8 +48,19 @@ export class AppShellComponent {
     this.navigationOpen.update((isOpen) => !isOpen);
   }
 
-  protected closeNavigation(): void {
+  protected closeNavigation(restoreFocus = false): void {
     this.navigationOpen.set(false);
+    if (restoreFocus) {
+      this.navigationToggle?.nativeElement.focus();
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  protected onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.navigationOpen()) {
+      event.preventDefault();
+      this.closeNavigation(true);
+    }
   }
 
   private claimIdFromUrl(url: string): string | null {

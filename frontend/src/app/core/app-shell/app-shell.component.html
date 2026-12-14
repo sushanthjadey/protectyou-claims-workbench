@@ -1,9 +1,10 @@
 <div class="app-shell">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <aside class="sidebar" [class.sidebar--open]="navigationOpen()" aria-label="Primary navigation">
     <a
       class="brand"
       routerLink="/workbench"
-      (click)="closeNavigation()"
+      (click)="closeNavigation(true)"
       aria-label="Claims Workbench home"
     >
       <span class="brand__mark" aria-hidden="true"><py-icon name="shield" /></span>
@@ -17,7 +18,7 @@
         routerLinkActive="primary-nav__link--active"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
-        (click)="closeNavigation()"
+        (click)="closeNavigation(true)"
       >
         <py-icon name="grid" />
         <span>Dashboard</span>
@@ -28,7 +29,7 @@
         routerLinkActive="primary-nav__link--active"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
-        (click)="closeNavigation()"
+        (click)="closeNavigation(true)"
       >
         <py-icon name="briefcase" />
         <span>Work Queue</span>
@@ -41,7 +42,7 @@
           routerLinkActive="primary-nav__link--active"
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
-          (click)="closeNavigation()"
+          (click)="closeNavigation(true)"
         >
           <py-icon name="briefcase" />
           <span>Claims</span>
@@ -53,7 +54,7 @@
           routerLinkActive="primary-nav__link--active"
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
-          (click)="closeNavigation()"
+          (click)="closeNavigation(true)"
         >
           <py-icon name="calendar" />
           <span>Activity</span>
@@ -65,7 +66,7 @@
           routerLinkActive="primary-nav__link--active"
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
-          (click)="closeNavigation()"
+          (click)="closeNavigation(true)"
         >
           <py-icon name="file" />
           <span>Documents</span>
@@ -77,7 +78,7 @@
           routerLinkActive="primary-nav__link--active"
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
-          (click)="closeNavigation()"
+          (click)="closeNavigation(true)"
         >
           <py-icon name="message" />
           <span>Communications</span>
@@ -122,6 +123,7 @@
   <div class="app-main">
     <header class="topbar">
       <button
+        #navigationToggle
         class="icon-button navigation-toggle"
         type="button"
         (click)="toggleNavigation()"
@@ -154,7 +156,7 @@
     <button
       class="navigation-scrim"
       type="button"
-      (click)="closeNavigation()"
+      (click)="closeNavigation(true)"
       aria-label="Close navigation"
     ></button>
   }

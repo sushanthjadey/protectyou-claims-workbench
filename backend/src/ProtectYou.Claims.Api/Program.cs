@@ -10,6 +10,7 @@ using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Application.Documents;
 using ProtectYou.Claims.Infrastructure.Documents;
 using ProtectYou.Claims.Infrastructure.Persistence;
+using ProtectYou.Claims.Api.Development;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +52,7 @@ builder.Services.AddOpenApi(options =>
                     or "downloadClaimDocument"
                     or "listClaimCommunications"
                     or "createClaimCommunication"
+                    or "listMarkets"
             )
             {
                 var document = context.Document;
@@ -83,6 +85,7 @@ builder.Services.AddOpenApi(options =>
                     {
                         case "listClaims":
                         case "listClaimEvents":
+                        case "listMarkets":
                             operation.Responses.Remove("404");
                             break;
                         case "getClaim":
@@ -676,6 +679,15 @@ else
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment() &&
+    !string.IsNullOrWhiteSpace(claimsConnectionString))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
+
+    await DevelopmentDataSeeder.SeedAsync(db);
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -721,7 +733,7 @@ else
     app.Services.GetRequiredService<ILoggerFactory>()
         .CreateLogger("Startup")
         .LogWarning(
-            "Claims, lifecycle, workbench, document and communication endpoints are disabled outside Development until authentication is configured."
+            "Claims, lifecycle, workbench, market, document and communication endpoints are disabled outside Development until authentication is configured."
         );
 }
 

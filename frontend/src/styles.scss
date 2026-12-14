@@ -78,9 +78,14 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * The inner light outline remains visible against the navy rail; the outer
+ * primary ring remains distinguishable on light work surfaces.
+ */
 :focus-visible {
-  outline: 3px solid #75b4ff;
-  outline-offset: 3px;
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px var(--color-primary);
 }
 
 .button {

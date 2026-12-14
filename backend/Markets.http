@@ -1,0 +1,5 @@
+@baseUrl = http://localhost:5272
+
+### List market codes represented in the Development demo adjuster's assigned claims
+GET {{baseUrl}}/api/v1/markets
+Accept: application/json

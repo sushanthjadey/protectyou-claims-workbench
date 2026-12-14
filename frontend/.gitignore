@@ -12,3 +12,6 @@ coverage/
 .taste-skill/
 src/graphify-out/
 graphify-out/
+__pycache__/
+*.py[cod]
+.pytest_cache/

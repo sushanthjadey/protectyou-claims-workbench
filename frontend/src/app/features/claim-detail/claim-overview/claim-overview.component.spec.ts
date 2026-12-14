@@ -20,7 +20,7 @@ describe('ClaimOverviewComponent', () => {
       description: 'Synthetic property claim record for interface review.',
       exposure: {
         currencyCode: 'USD',
-        reserveAmount: 125000,
+        reserveAmount: 125000.12345678,
         paidAmount: 0,
         recoveryAmount: 0,
         asOf: '2026-11-25T14:10:00Z',
@@ -50,7 +50,8 @@ describe('ClaimOverviewComponent', () => {
     expect(text).toContain('SAMPLE-POLICY-02');
     expect(text).toContain('USD');
     expect(text).toContain('125,000');
-    expect(text).toContain('$125,000.00');
+    expect(text).toContain('125,000.12345678');
+    expect(text).toContain('USD');
   });
 
   it('does not present missing values as zero', () => {

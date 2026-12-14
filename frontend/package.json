@@ -9,7 +9,9 @@
     "test": "ng test",
     "lint": "ng lint",
     "format:check": "prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "audit:components": "node scripts/audit-component-structure.mjs",
+    "e2e": "python -m pytest e2e -q"
   },
   "private": true,
   "packageManager": "npm@11.6.2",

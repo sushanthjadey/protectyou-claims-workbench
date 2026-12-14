@@ -225,50 +225,6 @@ h1 {
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
-.market-panel {
-  grid-column: 1 / -1;
-}
-.market-list {
-  display: grid;
-  gap: 0.625rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.market-list li {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 2fr) 3rem 2.5rem;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-}
-.market-list__name {
-  font-weight: 600;
-}
-.market-list__bar {
-  display: block;
-  height: 0.5rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-border-subtle);
-}
-.market-list__bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-action);
-}
-.market-list__percentage,
-.market-list strong {
-  color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.market-list strong {
-  font-weight: 650;
-}
-
 @media (max-width: 900px) {
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -289,9 +245,10 @@ h1 {
   .status-summary {
     grid-template-columns: 1fr;
   }
-  .market-list li {
-    grid-template-columns: minmax(5rem, 1fr) minmax(2.5rem, 1.5fr) 2.5rem 2rem;
-    gap: 0.5rem;
-    font-size: 0.75rem;
-  }
+}
+
+.metric__unknown {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 550;
 }

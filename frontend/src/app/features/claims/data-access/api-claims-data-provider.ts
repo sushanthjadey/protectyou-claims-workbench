@@ -47,7 +47,7 @@ export class ApiClaimsDataProvider implements ClaimsDataProvider {
       })
       .pipe(
         map((response) => ({
-          claim: response.body!,
+          claim: requireResponseBody(response.body),
           etag: response.headers.get('ETag') ?? undefined,
         })),
       );
@@ -99,7 +99,6 @@ export class ApiClaimsDataProvider implements ClaimsDataProvider {
     return this.http.post<ClaimCommunication>(
       `${this.baseUrl}/claims/${encodeURIComponent(claimId)}/communications`,
       request,
-      { headers: new HttpHeaders({ 'Idempotency-Key': globalThis.crypto.randomUUID() }) },
     );
   }
 
@@ -115,9 +114,17 @@ export class ApiClaimsDataProvider implements ClaimsDataProvider {
       })
       .pipe(
         map((response) => ({
-          claim: response.body!,
+          claim: requireResponseBody(response.body),
           etag: response.headers.get('ETag') ?? undefined,
         })),
       );
   }
+}
+
+function requireResponseBody<T>(body: T | null): T {
+  if (body === null) {
+    throw new Error('The claims API returned an empty response body.');
+  }
+
+  return body;
 }

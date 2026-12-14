@@ -54,6 +54,7 @@ export class ClaimCommunicationsPage {
       validators: [Validators.required, Validators.pattern(/\S/)],
     }),
     direction: new FormControl<'inbound' | 'outbound'>('outbound', { nonNullable: true }),
+    occurredAt: new FormControl('', { nonNullable: true }),
     subject: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
     summary: new FormControl('', {
       nonNullable: true,
@@ -73,6 +74,7 @@ export class ClaimCommunicationsPage {
             repairerReference: '',
             channel: '',
             direction: 'outbound',
+            occurredAt: '',
             subject: '',
             summary: '',
           });
@@ -102,6 +104,10 @@ export class ClaimCommunicationsPage {
     );
     this.form.controls.subject.setValue(this.form.controls.subject.value.trim());
     this.form.controls.summary.setValue(this.form.controls.summary.value.trim());
+    const localOccurredAt = this.form.controls.occurredAt.value;
+    if (localOccurredAt && Number.isNaN(new Date(localOccurredAt).getTime())) {
+      this.form.controls.occurredAt.setErrors({ invalidDateTime: true });
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -111,6 +117,9 @@ export class ClaimCommunicationsPage {
       channel: this.form.controls.channel.value,
       direction: this.form.controls.direction.value,
       summary: this.form.controls.summary.value,
+      ...(this.form.controls.occurredAt.value
+        ? { occurredAt: this.toUtcIso(this.form.controls.occurredAt.value) }
+        : {}),
       ...(this.form.controls.repairerReference.value
         ? { repairerReference: this.form.controls.repairerReference.value }
         : {}),
@@ -130,6 +139,7 @@ export class ClaimCommunicationsPage {
             repairerReference: '',
             channel: '',
             direction: 'outbound',
+            occurredAt: '',
             subject: '',
             summary: '',
           });
@@ -150,6 +160,14 @@ export class ClaimCommunicationsPage {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
+  }
+
+  private toUtcIso(localDateTime: string): string {
+    const parsed = new Date(localDateTime);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new RangeError('The communication date is invalid.');
+    }
+    return parsed.toISOString();
   }
 
   occurredAt(communication: ClaimCommunication): string {

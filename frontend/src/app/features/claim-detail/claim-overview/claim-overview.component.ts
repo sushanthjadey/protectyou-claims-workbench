@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AlertComponent } from '../../../shared/ui/alert/alert.component';
 import { claimTypeIcon } from '../../../shared/ui/icon/claim-type-icon';
@@ -7,7 +7,7 @@ import { ClaimDetailStore } from '../claim-detail.store';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertComponent, CurrencyPipe, DatePipe, IconComponent],
+  imports: [AlertComponent, DatePipe, DecimalPipe, IconComponent],
   selector: 'py-claim-overview',
   styleUrl: './claim-overview.component.scss',
   templateUrl: './claim-overview.component.html',

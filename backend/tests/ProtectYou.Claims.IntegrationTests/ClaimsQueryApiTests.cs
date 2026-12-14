@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProtectYou.Claims.Application.Claims.Queries;
 using ProtectYou.Claims.Application.Documents;
+using ProtectYou.Claims.Application.Markets;
 using ProtectYou.Claims.Domain.Claims;
 using ProtectYou.Claims.Domain.ValueObjects;
 using ProtectYou.Claims.Infrastructure.Documents;
@@ -1294,6 +1295,14 @@ public sealed class ClaimsQueryApiFixture : IAsyncLifetime
     {
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
         var queries = scope.ServiceProvider.GetRequiredService<IWorkbenchSummaryQueryService>();
+        return await queries.GetAsync(adjusterId);
+    }
+
+    /// <summary>Queries market values for a test-specific adjuster identity.</summary>
+    public async Task<IReadOnlyList<MarketResponse>> GetMarketsAsync(string adjusterId)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IMarketsQueryService>();
         return await queries.GetAsync(adjusterId);
     }
 

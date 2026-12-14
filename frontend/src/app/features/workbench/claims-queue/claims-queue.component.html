@@ -77,7 +77,7 @@
       <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
     } @else if (result(); as page) {
       @if (page.items.length) {
-        <div class="table-scroll">
+        <div class="table-scroll" role="region" aria-label="Claims results" tabindex="0">
           <table class="claim-table">
             <caption class="visually-hidden">
               Claims matching the selected filters
@@ -167,7 +167,7 @@
                   </td>
                   <td><py-status-badge [status]="claim.status" /></td>
                   <td>
-                    {{ claim.reportedAt ? (claim.reportedAt | date: 'd MMM y') : 'Not supplied' }}
+                    {{ claim.reportedAt ? (claim.reportedAt | date: 'd MMM y' : 'UTC') + ' UTC' : 'Not supplied' }}
                   </td>
                   <td>
                     {{
@@ -182,8 +182,7 @@
                     ) {
                       <span class="currency-amount">
                         {{
-                          claim.exposure.reserveAmount
-                            | currency: claim.exposure.currencyCode : 'symbol-narrow' : '1.2-2'
+                          claim.exposure.reserveAmount | number: '1.0-8'
                         }}
                         <span class="currency-amount__code">{{ claim.exposure.currencyCode }}</span>
                       </span>
