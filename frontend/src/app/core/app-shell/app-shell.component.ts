@@ -1,5 +1,15 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  NavigationEnd,
+  Params,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 
 @Component({
@@ -10,7 +20,28 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
   templateUrl: './app-shell.component.html',
 })
 export class AppShellComponent {
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly isMockData = environment.useMockData;
   protected readonly navigationOpen = signal(false);
+  protected readonly claimId = signal(this.claimIdFromUrl(this.router.url));
+  protected readonly claimNavigationParams = signal(
+    this.safeClaimParams(this.router.parseUrl(this.router.url).queryParams),
+  );
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((event) => {
+        this.claimId.set(this.claimIdFromUrl(event.urlAfterRedirects));
+        this.claimNavigationParams.set(
+          this.safeClaimParams(this.router.parseUrl(event.urlAfterRedirects).queryParams),
+        );
+      });
+  }
 
   protected toggleNavigation(): void {
     this.navigationOpen.update((isOpen) => !isOpen);
@@ -18,5 +49,29 @@ export class AppShellComponent {
 
   protected closeNavigation(): void {
     this.navigationOpen.set(false);
+  }
+
+  private claimIdFromUrl(url: string): string | null {
+    const segments = this.router.parseUrl(url).root.children['primary']?.segments ?? [];
+    return segments[0]?.path === 'claims' ? (segments[1]?.path ?? null) : null;
+  }
+
+  private safeClaimParams(params: Params): Record<string, string> {
+    const allowed = [
+      'search',
+      'status',
+      'claimType',
+      'marketCode',
+      'page',
+      'pageSize',
+      'sort',
+      'direction',
+    ];
+    return Object.fromEntries(
+      allowed.flatMap((key) => {
+        const value = params[key];
+        return typeof value === 'string' && value ? [[key, value]] : [];
+      }),
+    );
   }
 }

@@ -1,15 +1,51 @@
 flowchart TD
-  Root[AppComponent]
-  Root --> Router[Angular Router]
+  App[AppComponent] --> Router[Angular Router]
   Router --> Shell[AppShellComponent]
-  Shell --> Header[Application header]
-  Shell --> Navigation[Responsive navigation]
-  Shell --> Workbench[WorkbenchHomeComponent]
-  Workbench --> Breadcrumbs[BreadcrumbsComponent]
-  Workbench --> PageHeader[PageHeaderComponent]
-  Workbench --> Empty[EmptyStateComponent]
-  Shell --> Icon[IconComponent]
-  Alert[AlertComponent]
-  Badge[StatusBadgeComponent]
-  Loading[LoadingIndicatorComponent]
-  Error[ErrorStateComponent]
+  Shell --> Nav[Primary navigation]
+  Shell --> DemoBadge["Compact synthetic read-only badge (mock mode)"]
+  Shell --> ClaimNav["Contextual claim links (only with an open claim)"]
+  Shell --> DisabledNav["Disabled Reports and Settings placeholders"]
+  Shell --> Outlet[Router outlet]
+
+  Outlet --> Home[WorkbenchHomeComponent]
+  Home --> Dashboard[ClaimsDashboardComponent]
+  Dashboard --> MarketPanel["Claims by Market (complete mock dataset only)"]
+  Outlet --> Queue[ClaimsQueueComponent]
+  Outlet --> Detail[ClaimDetailPageComponent]
+  Detail --> Status[StatusChangeDialogComponent]
+  Detail --> DetailOutlet[Claim section outlet]
+  DetailOutlet --> Overview[ClaimOverviewComponent]
+  DetailOutlet --> Timeline[ClaimActivityPageComponent]
+  DetailOutlet --> Docs[ClaimDocumentsPage]
+  DetailOutlet --> Comms[ClaimCommunicationsPage]
+
+  Home --> Data[ClaimsDataProvider]
+  Queue --> Data
+  Detail --> Store[ClaimDetailStore]
+  Store --> Data
+  Timeline --> Data
+  Docs --> Data
+  Comms --> Data
+  Data --> Api[ApiClaimsDataProvider]
+  Data --> Mock[MockClaimsDataProvider]
+
+  subgraph Shared UI
+    Breadcrumbs[BreadcrumbsComponent]
+    Empty[EmptyStateComponent]
+    Error[ErrorStateComponent]
+    Alert[AlertComponent]
+    Badge[StatusBadgeComponent]
+    Loading[LoadingIndicatorComponent]
+    Icon[IconComponent]
+  end
+
+  Detail --> Breadcrumbs
+  Queue --> Badge
+  Dashboard --> Badge
+  Overview --> Alert
+  Timeline --> Empty
+  Timeline --> Error
+  Docs --> Empty
+  Docs --> Error
+  Comms --> Empty
+  Comms --> Error

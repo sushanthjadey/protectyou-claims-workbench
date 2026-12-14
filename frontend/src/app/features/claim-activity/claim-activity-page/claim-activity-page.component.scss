@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+.activity-page {
+  display: grid;
+  gap: var(--space-4);
+}
+.screen-heading h1 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1.5rem;
+  letter-spacing: -0.025em;
+}
+.screen-heading p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.timeline {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 62rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline::before {
+  position: absolute;
+  top: 1.25rem;
+  bottom: 1.25rem;
+  left: 1.125rem;
+  width: 2px;
+  background: var(--color-border);
+  content: '';
+}
+.timeline__entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+.timeline__icon {
+  z-index: 1;
+  display: grid;
+  width: 2.375rem;
+  height: 2.375rem;
+  place-items: center;
+  border: 3px solid var(--color-canvas);
+  border-radius: 50%;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.timeline__entry--document .timeline__icon {
+  color: #5c49a8;
+  background: #f0edff;
+}
+.timeline__entry--communication .timeline__icon {
+  color: #176b59;
+  background: #e7f5ef;
+}
+.timeline-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.timeline-card__main {
+  min-width: 0;
+}
+.timeline-card h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.timeline-card p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.timeline-card__meta {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: end;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.timeline-card__meta time {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .timeline {
+    gap: var(--space-3);
+  }
+  .timeline-card {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .timeline-card__meta {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    text-align: left;
+  }
+}

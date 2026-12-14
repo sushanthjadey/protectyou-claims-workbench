@@ -4,6 +4,10 @@
 
 A desktop-first operational workbench for claims adjusters. The primary job is to understand workload, inspect a claim and complete the next action with confidence.
 
+## Approval status
+
+**Confirmed decision (2026-12-14):** The user approved the visual direction and the scope of all six referenced screens: Claims Dashboard, Claims Work Queue, Claim Details, Document Management, Activity Timeline and Repairer Communications. This approval covers the interface direction and screen scope; it does not approve new business rules, financial calculations or communication-delivery semantics. Values shown in the references are illustrative, not product data.
+
 ## UX principles
 
 1. **Workload first:** show the caseload and its actionable signals before secondary content.
@@ -15,6 +19,7 @@ A desktop-first operational workbench for claims adjusters. The primary job is t
 
 ## Information architecture
 
+- Claims Dashboard
 - Workbench / My Caseload
 - Claim Detail
   - Overview
@@ -55,7 +60,11 @@ A desktop-first operational workbench for claims adjusters. The primary job is t
 
 ## Visual direction
 
-Proposed visual tone: calm enterprise claims operations UI; strong information hierarchy, restrained colour, high legibility, neutral surfaces, clear status tokens. Do not copy Chubb brand assets or imply this is an official Chubb production system. Branding and exact palette require approval.
+**Confirmed direction:** Calm enterprise claims operations UI with a deep navy primary-navigation rail, light neutral content surfaces, blue primary actions and links, compact metric cards and data tables, restrained status colours, and clear text hierarchy. Keep the interface desktop-first and information-dense without sacrificing legibility.
+
+**Guardrails:** Do not copy Chubb brand assets or imply this is an official Chubb production system. Reference values are illustrative; render only data supplied by the approved API or clearly labelled synthetic data. Do not infer cross-claim financial totals, claims-by-market totals, status groupings, or message delivery from the screenshots.
+
+**Proposed assumption:** CSS token values may approximate the screenshots and remain subject to visual verification; the user approved the visual direction, not exact sampled colour values.
 
 ## Responsive and accessibility requirements
 

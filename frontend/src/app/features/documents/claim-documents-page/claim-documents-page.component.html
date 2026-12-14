@@ -1,0 +1,153 @@
+<section class="documents-page" aria-labelledby="documents-title" [attr.aria-busy]="loading()">
+  <header class="screen-heading">
+    <div>
+      <h1 id="documents-title">Documents</h1>
+      <p>Manage claim documents and supporting evidence.</p>
+    </div>
+    <button
+      class="button button--primary"
+      type="button"
+      [attr.aria-expanded]="uploadOpen()"
+      aria-controls="document-upload-panel"
+      (click)="toggleUploadForm()"
+    >
+      <py-icon name="file" />
+      {{ uploadOpen() ? 'Close upload form' : 'Upload document' }}
+    </button>
+  </header>
+
+  @if (uploadOpen()) {
+    <section class="upload-panel" id="document-upload-panel" aria-labelledby="upload-title">
+      <div class="upload-panel__heading">
+        <div>
+          <h3 id="upload-title">Upload a claim document</h3>
+          <p>PDF, PNG or JPEG up to 10 MiB. The server verifies file content before storage.</p>
+        </div>
+      </div>
+
+      @if (uploadError(); as problem) {
+        <py-alert kind="error" [title]="problem.title">{{ problem.detail }}</py-alert>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="upload()" novalidate>
+        <div class="upload-fields">
+          <div class="upload-field upload-field--file">
+            <label class="field-label" for="document-file"
+              >Choose file <span aria-hidden="true">*</span></label
+            >
+            <input
+              id="document-file"
+              class="form-control"
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              aria-describedby="document-file-hint document-file-error"
+              [attr.aria-invalid]="fileError() ? 'true' : null"
+              (change)="onFileSelected($event)"
+            />
+            <p id="document-file-hint" class="field-hint">
+              Allowed: PDF, PNG and JPEG. Maximum size: 10 MiB.
+            </p>
+            @if (selectedFile(); as file) {
+              <p class="selected-file">{{ file.name }} · {{ formatBytes(file.size) }}</p>
+            }
+            @if (fileError(); as message) {
+              <p class="field-error" id="document-file-error" role="alert">{{ message }}</p>
+            }
+          </div>
+
+          <div class="upload-field">
+            <label class="field-label" for="document-description"
+              >Description <span class="optional">Optional</span></label
+            >
+            <input
+              id="document-description"
+              class="form-control"
+              type="text"
+              maxlength="500"
+              formControlName="description"
+              aria-describedby="document-description-hint"
+            />
+            <p id="document-description-hint" class="field-hint">Up to 500 characters.</p>
+            @if (
+              form.controls.description.touched && form.controls.description.hasError('maxlength')
+            ) {
+              <p class="field-error" role="alert">Description must be 500 characters or fewer.</p>
+            }
+          </div>
+        </div>
+
+        <div class="upload-actions">
+          <button class="button button--primary" type="submit" [disabled]="uploading()">
+            {{ uploading() ? 'Uploading…' : 'Upload document' }}
+          </button>
+        </div>
+      </form>
+
+      @if (uploadNotice(); as notice) {
+        <p class="success-message" role="status">{{ notice }}</p>
+      }
+    </section>
+  }
+
+  @if (downloadError(); as problem) {
+    <py-alert kind="error" [title]="problem.title">{{ problem.detail }}</py-alert>
+  }
+
+  @if (loading()) {
+    <py-loading-indicator message="Loading claim documents" />
+  } @else if (error(); as problem) {
+    <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
+  } @else if (documents().length === 0) {
+    <py-empty-state
+      title="No documents yet"
+      description="Supporting documents uploaded to this claim will appear here."
+      icon="file"
+    />
+  } @else {
+    <div class="document-table__scroll" role="region" aria-label="Claim documents" tabindex="0">
+      <table class="document-table">
+        <caption class="visually-hidden">
+          Documents associated with this claim
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Document</th>
+            <th scope="col">Type</th>
+            <th scope="col">Uploaded by</th>
+            <th scope="col">Uploaded</th>
+            <th scope="col">Size</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (document of documents(); track document.documentId) {
+            <tr>
+              <th scope="row">
+                <span class="document-name">{{ document.fileName }}</span>
+                @if (document.description) {
+                  <span class="document-description">{{ document.description }}</span>
+                }
+              </th>
+              <td>{{ document.mediaType }}</td>
+              <td>{{ document.uploadedBy || 'Not supplied' }}</td>
+              <td>{{ document.uploadedAt | date: 'd MMM y, HH:mm' : 'UTC' }} UTC</td>
+              <td>{{ formatBytes(document.sizeBytes) }}</td>
+              <td>
+                <button
+                  class="icon-button"
+                  type="button"
+                  [attr.aria-label]="'Download ' + document.fileName"
+                  (click)="download(document)"
+                >
+                  <py-icon name="download" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="document-count" aria-live="polite">{{ documents().length }} documents</p>
+  }
+</section>

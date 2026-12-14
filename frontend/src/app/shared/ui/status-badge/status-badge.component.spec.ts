@@ -19,4 +19,13 @@ describe('StatusBadge', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('uses the blue information tone for newly reported claims', () => {
+    fixture.componentRef.setInput('status', 'Reported');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.status-badge').classList).toContain(
+      'status-badge--info',
+    );
+  });
 });

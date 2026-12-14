@@ -1,0 +1,113 @@
+@if (store.response(); as response) {
+  <div class="overview-grid">
+    <section class="information-panel" aria-labelledby="claimant-title">
+      <h2 id="claimant-title"><py-icon name="briefcase" /> Claimant</h2>
+      <dl class="detail-list">
+        <div>
+          <dt>Name</dt>
+          <dd>{{ response.claim.claimant?.displayName || 'Not supplied' }}</dd>
+        </div>
+        <div>
+          <dt>Policy reference</dt>
+          <dd>{{ response.claim.policyReference || 'Not supplied' }}</dd>
+        </div>
+        <div>
+          <dt>Claim type</dt>
+          <dd class="claim-type-indicator">
+            <py-icon [name]="claimIcon(response.claim.claimType)" />
+            <span>{{ response.claim.claimType || 'Not supplied' }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Market</dt>
+          <dd>
+            {{ response.claim.marketCode
+            }}{{ response.claim.marketCode.startsWith('SAMPLE') ? ' (demo)' : '' }}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="information-panel" aria-labelledby="incident-title">
+      <h2 id="incident-title"><py-icon name="calendar" /> Incident details</h2>
+      <dl class="detail-list">
+        <div>
+          <dt>Loss date</dt>
+          <dd>
+            {{
+              response.claim.lossDate
+                ? (response.claim.lossDate | date: 'd MMM y, HH:mm' : 'UTC') + ' UTC'
+                : 'Not supplied'
+            }}
+          </dd>
+        </div>
+        <div class="detail-list__description">
+          <dt>Description</dt>
+          <dd>{{ response.claim.description || 'Not supplied' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="information-panel exposure-panel" aria-labelledby="exposure-title">
+      <h2 id="exposure-title"><py-icon name="scale" /> Exposure summary</h2>
+      @if (response.claim.exposure; as exposure) {
+        <dl class="detail-list">
+          <div>
+            <dt>Reserve</dt>
+            <dd>
+              {{
+                exposure.reserveAmount !== undefined && exposure.currencyCode
+                  ? (exposure.reserveAmount
+                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
+                  : 'Not supplied'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Paid</dt>
+            <dd>
+              {{
+                exposure.paidAmount !== undefined && exposure.currencyCode
+                  ? (exposure.paidAmount
+                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
+                  : 'Not supplied'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Recovery</dt>
+            <dd>
+              {{
+                exposure.recoveryAmount !== undefined && exposure.currencyCode
+                  ? (exposure.recoveryAmount
+                    | currency: exposure.currencyCode : 'symbol-narrow' : '1.2-2')
+                  : 'Not supplied'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Currency</dt>
+            <dd>{{ exposure.currencyCode || 'Not supplied' }}</dd>
+          </div>
+          <div>
+            <dt>As of</dt>
+            <dd>
+              {{
+                exposure.asOf
+                  ? (exposure.asOf | date: 'd MMM y, HH:mm' : 'UTC') + ' UTC'
+                  : 'Not supplied'
+              }}
+            </dd>
+          </div>
+        </dl>
+        @if (exposure.isStale === true) {
+          <py-alert kind="warning" title="Exposure may be out of date"
+            >Valuation data is marked stale by the service.</py-alert
+          >
+        }
+      } @else {
+        <p class="panel-empty">Exposure has not been supplied for this claim.</p>
+      }
+    </section>
+  </div>
+}

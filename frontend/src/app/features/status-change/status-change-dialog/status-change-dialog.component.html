@@ -1,0 +1,87 @@
+<button
+  #trigger
+  class="button button--primary"
+  type="button"
+  (click)="openDialog()"
+  [disabled]="!claim().claim.allowedTransitions?.length"
+>
+  Update Status
+</button>
+
+<dialog #dialog class="status-dialog" aria-labelledby="status-dialog-title" (close)="onClose()">
+  <div class="status-dialog__heading">
+    <div>
+      <h2 id="status-dialog-title">Update claim status</h2>
+      <p>
+        {{ claim().claim.claimReference }} · current status
+        {{ labelForStatus(claim().claim.status) }}
+      </p>
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Close status update"
+      (click)="closeDialog()"
+    >
+      <py-icon name="close" />
+    </button>
+  </div>
+
+  @if (error(); as problem) {
+    <py-alert kind="error" [title]="problem.title">{{ problem.detail }}</py-alert>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label class="field-label" for="target-status"
+      >New status <span aria-hidden="true">*</span></label
+    >
+    <select
+      id="target-status"
+      class="form-control"
+      formControlName="targetStatus"
+      required
+      aria-describedby="target-status-hint"
+    >
+      <option value="">Choose a status</option>
+      @for (status of claim().claim.allowedTransitions ?? []; track status) {
+        <option [value]="status">{{ labelForStatus(status) }}</option>
+      }
+    </select>
+    <p id="target-status-hint" class="field-hint">
+      Only transitions currently allowed for this claim are listed.
+    </p>
+    @if (form.controls.targetStatus.touched && form.controls.targetStatus.hasError('required')) {
+      <p class="field-error" role="alert">Choose a new status.</p>
+    }
+
+    <label class="field-label" for="status-reason"
+      >Reason <span class="optional">Optional</span></label
+    >
+    <textarea
+      id="status-reason"
+      class="form-control"
+      rows="4"
+      maxlength="1000"
+      formControlName="reason"
+      aria-describedby="status-reason-hint"
+    ></textarea>
+    <p id="status-reason-hint" class="field-hint">Up to 1,000 characters.</p>
+    @if (form.controls.reason.hasError('maxlength')) {
+      <p class="field-error" role="alert">Reason must be 1,000 characters or fewer.</p>
+    }
+
+    <div class="status-dialog__actions">
+      <button
+        class="button button--secondary"
+        type="button"
+        (click)="closeDialog()"
+        [disabled]="saving()"
+      >
+        Cancel
+      </button>
+      <button class="button button--primary" type="submit" [disabled]="saving()">
+        {{ saving() ? 'Updating…' : 'Update status' }}
+      </button>
+    </div>
+  </form>
+</dialog>

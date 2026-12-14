@@ -1,6 +1,0 @@
-flowchart TD
-  RootPath["/"] --> Shell[Lazy AppShellComponent]
-  Shell --> Redirect[Redirect to /workbench]
-  Shell --> WorkbenchPath["/workbench"]
-  WorkbenchPath --> Home[Lazy WorkbenchHomeComponent]
-  Unknown[Unknown route] --> Fallback[Redirect to /workbench]

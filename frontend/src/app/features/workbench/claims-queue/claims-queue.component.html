@@ -1,0 +1,253 @@
+<section class="queue" id="work-queue" aria-labelledby="queue-title">
+  <div class="queue-heading">
+    <div>
+      <h1 id="queue-title">Claims Work Queue</h1>
+      <p>Search and review claims in your adjuster scope.</p>
+    </div>
+    <span class="queue-heading__count" aria-live="polite">
+      @if (result(); as page) {
+        {{ page.totalCount | number }} claims
+      }
+    </span>
+  </div>
+
+  @if (marketsError(); as problem) {
+    <py-alert kind="warning" [title]="problem.title">{{ problem.detail }}</py-alert>
+  }
+
+  <form
+    class="filter-form"
+    [formGroup]="form"
+    (ngSubmit)="applyFilters()"
+    aria-label="Filter claims"
+  >
+    <label class="search-field">
+      <span class="visually-hidden">Search by claim reference</span>
+      <py-icon name="search" />
+      <input
+        formControlName="search"
+        type="search"
+        maxlength="100"
+        placeholder="Search claim reference"
+      />
+    </label>
+    <label class="filter-field">
+      <span class="visually-hidden">Filter by claim type</span>
+      <input formControlName="claimType" maxlength="100" placeholder="Claim type" />
+    </label>
+    <label class="filter-field">
+      <span class="visually-hidden">Filter by market</span>
+      <select formControlName="marketCode" aria-label="Filter by market">
+        <option value="">All markets</option>
+        @for (market of markets(); track market.code) {
+          <option [value]="market.code">
+            {{ market.displayName }}{{ market.displayName.startsWith('Sample') ? ' (demo)' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="filter-field">
+      <span class="visually-hidden">Filter by status</span>
+      <select formControlName="status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ labelForStatus(status) }}</option>
+        }
+      </select>
+    </label>
+    <button class="button button--primary filter-submit" type="submit">Apply</button>
+    <button class="button button--text filter-reset" type="button" (click)="resetFilters()">
+      Reset
+    </button>
+  </form>
+  @if (form.controls.search.hasError('maxlength') && form.controls.search.touched) {
+    <p class="form-error" role="alert">Search must be 100 characters or fewer.</p>
+  }
+  @if (form.controls.claimType.hasError('maxlength') && form.controls.claimType.touched) {
+    <p class="form-error" role="alert">Claim type must be 100 characters or fewer.</p>
+  }
+  @if (form.controls.marketCode.hasError('maxlength') && form.controls.marketCode.touched) {
+    <p class="form-error" role="alert">Market code must be 10 characters or fewer.</p>
+  }
+
+  <div class="table-frame" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <py-loading-indicator message="Loading claims" />
+    } @else if (error(); as problem) {
+      <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
+    } @else if (result(); as page) {
+      @if (page.items.length) {
+        <div class="table-scroll">
+          <table class="claim-table">
+            <caption class="visually-hidden">
+              Claims matching the selected filters
+            </caption>
+            <thead>
+              <tr>
+                <th
+                  scope="col"
+                  [attr.aria-sort]="
+                    query().sort === 'claimReference'
+                      ? query().direction === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  "
+                >
+                  <button
+                    type="button"
+                    (click)="sortBy('claimReference')"
+                    [attr.aria-label]="sortLabel('claimReference')"
+                  >
+                    Claim reference <span aria-hidden="true">↕</span>
+                  </button>
+                </th>
+                <th scope="col">Type</th>
+                <th scope="col">Market</th>
+                <th scope="col">Status</th>
+                <th
+                  scope="col"
+                  [attr.aria-sort]="
+                    query().sort === 'reportedAt'
+                      ? query().direction === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  "
+                >
+                  <button
+                    type="button"
+                    (click)="sortBy('reportedAt')"
+                    [attr.aria-label]="sortLabel('reportedAt')"
+                  >
+                    Reported <span aria-hidden="true">↕</span>
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  [attr.aria-sort]="
+                    query().sort === 'lastActivityAt'
+                      ? query().direction === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  "
+                >
+                  <button
+                    type="button"
+                    (click)="sortBy('lastActivityAt')"
+                    [attr.aria-label]="sortLabel('lastActivityAt')"
+                  >
+                    Last activity <span aria-hidden="true">↕</span>
+                  </button>
+                </th>
+                <th scope="col" class="numeric">Reserve</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (claim of page.items; track trackClaim($index, claim)) {
+                <tr>
+                  <td>
+                    <a
+                      class="claim-link"
+                      [routerLink]="['/claims', claim.claimId]"
+                      [queryParams]="claimQueryParams()"
+                      >{{ claim.claimReference }}</a
+                    >
+                  </td>
+                  <td>
+                    <span class="claim-type-indicator">
+                      <py-icon [name]="claimIcon(claim.claimType)" />
+                      <span>{{ claim.claimType }}</span>
+                    </span>
+                  </td>
+                  <td>
+                    {{ claim.marketCode
+                    }}{{ claim.marketCode.startsWith('SAMPLE') ? ' · demo' : '' }}
+                  </td>
+                  <td><py-status-badge [status]="claim.status" /></td>
+                  <td>
+                    {{ claim.reportedAt ? (claim.reportedAt | date: 'd MMM y') : 'Not supplied' }}
+                  </td>
+                  <td>
+                    {{
+                      claim.lastActivityAt
+                        ? (claim.lastActivityAt | date: 'd MMM y, HH:mm' : 'UTC') + ' UTC'
+                        : 'Not supplied'
+                    }}
+                  </td>
+                  <td class="numeric">
+                    @if (
+                      claim.exposure?.reserveAmount !== undefined && claim.exposure?.currencyCode
+                    ) {
+                      <span class="currency-amount">
+                        {{
+                          claim.exposure.reserveAmount
+                            | currency: claim.exposure.currencyCode : 'symbol-narrow' : '1.2-2'
+                        }}
+                        <span class="currency-amount__code">{{ claim.exposure.currencyCode }}</span>
+                      </span>
+                    } @else {
+                      Not supplied
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="queue-footer">
+          <span
+            >Showing {{ (page.page - 1) * page.pageSize + 1 }}–{{
+              (page.page - 1) * page.pageSize + page.items.length
+            }}
+            of {{ page.totalCount | number }} claims</span
+          >
+          <nav class="pagination" aria-label="Claims pages">
+            <button
+              type="button"
+              aria-label="Previous page"
+              [disabled]="query().page <= 1"
+              (click)="setPage(query().page - 1)"
+            >
+              <py-icon name="chevron-left" />
+            </button>
+            @for (pageNumber of pageNumbers(); track pageNumber) {
+              <button
+                type="button"
+                [attr.aria-current]="pageNumber === query().page ? 'page' : null"
+                [attr.aria-label]="'Page ' + pageNumber"
+                (click)="setPage(pageNumber)"
+              >
+                {{ pageNumber }}
+              </button>
+            }
+            <button
+              type="button"
+              aria-label="Next page"
+              [disabled]="query().page >= pageCount()"
+              (click)="setPage(query().page + 1)"
+            >
+              <py-icon name="chevron-right" />
+            </button>
+          </nav>
+        </div>
+      } @else if (page.totalCount > 0) {
+        <py-empty-state
+          title="No claims on this page"
+          description="Try an earlier page or adjust your page number."
+          icon="briefcase"
+        />
+        <button class="button button--secondary first-page" type="button" (click)="setPage(1)">
+          Go to first page
+        </button>
+      } @else {
+        <py-empty-state
+          title="No claims match these filters"
+          description="Change or reset the filters to see more claims."
+          icon="search"
+        />
+      }
+    }
+  </div>
+</section>

@@ -1,0 +1,78 @@
+@if (store.loading()) {
+  <py-loading-indicator message="Loading claim details" />
+} @else if (store.error(); as problem) {
+  <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
+} @else if (store.response(); as response) {
+  <py-breadcrumbs [items]="breadcrumbs()" />
+
+  @if (activeSection() === 'overview' && statusSaved()) {
+    <py-alert kind="success" title="Status updated"
+      >The API confirmed the new claim status.</py-alert
+    >
+  }
+
+  @if (activeSection() === 'overview') {
+    <header class="claim-header">
+      <div class="claim-header__main">
+        <div class="claim-header__title-row">
+          <h1>{{ response.claim.claimReference }}</h1>
+          <py-status-badge [status]="response.claim.status" />
+        </div>
+        <p>
+          <span class="claim-type-indicator">
+            <py-icon [name]="claimIcon(response.claim.claimType)" />
+            <span>{{ response.claim.claimType }} claim</span>
+          </span>
+          <span aria-hidden="true">·</span>
+          {{ response.claim.marketCode
+          }}{{ response.claim.marketCode.startsWith('SAMPLE') ? ' · demo' : '' }}
+          <span aria-hidden="true">·</span>
+          Reported
+          {{
+            response.claim.reportedAt
+              ? (response.claim.reportedAt | date: 'd MMM y' : 'UTC') + ' UTC'
+              : 'date not supplied'
+          }}
+          @if (response.claim.policyReference) {
+            <span aria-hidden="true">·</span> Policy {{ response.claim.policyReference }}
+          }
+        </p>
+      </div>
+      <div class="claim-header__actions">
+        <py-status-change-dialog [claim]="response" (saved)="onStatusSaved($event)" />
+        <a class="button button--secondary" routerLink="/claims" [queryParams]="queueParams()"
+          >Back to queue</a
+        >
+      </div>
+    </header>
+
+    <nav class="detail-tabs" aria-label="Claim sections">
+      <a
+        [routerLink]="['overview']"
+        queryParamsHandling="preserve"
+        routerLinkActive="detail-tabs__link--active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        >Overview</a
+      >
+      <a
+        [routerLink]="['activity']"
+        queryParamsHandling="preserve"
+        routerLinkActive="detail-tabs__link--active"
+        >Activity</a
+      >
+      <a
+        [routerLink]="['documents']"
+        queryParamsHandling="preserve"
+        routerLinkActive="detail-tabs__link--active"
+        >Documents</a
+      >
+      <a
+        [routerLink]="['communications']"
+        queryParamsHandling="preserve"
+        routerLinkActive="detail-tabs__link--active"
+        >Communications</a
+      >
+    </nav>
+  }
+  <div class="detail-content"><router-outlet /></div>
+}
