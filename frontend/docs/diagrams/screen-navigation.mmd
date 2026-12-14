@@ -1,0 +1,18 @@
+flowchart TD
+  Root["/"] --> Shell[Lazy AppShellComponent]
+  Shell --> HomeRedirect["/ redirects to /workbench"]
+  Shell -->|Always available| Dashboard["/workbench<br/>Claims dashboard"]
+  Shell -->|Always available| Queue["/claims<br/>Claims work queue"]
+  Shell -.->|Enabled only when a claim is open| ClaimNav["Claims overview and child-section links"]
+  Shell -.->|Disabled; no approved views| Reports["Reports"]
+  Shell -.->|Disabled; no approved views| Settings["Settings"]
+  ClaimNav --> Claim["/claims/:claimId<br/>Claim details"]
+  Claim --> OverviewRedirect["/ redirects to overview"]
+  Claim --> Overview["/overview<br/>Claim overview and status"]
+  Claim --> Activity["/activity<br/>Activity timeline"]
+  Claim --> Documents["/documents<br/>Claim documents"]
+  Claim --> Communications["/communications<br/>Repairer communications"]
+  Claim --> Breadcrumbs["Overview: Claims > claim reference<br/>Child section: Claims > claim reference > current section"]
+  Queue -->|Select claim; retain safe filters| Claim
+  Claim -->|Back to queue; restore safe filters| Queue
+  Unknown["Unknown route"] --> Fallback["Redirect to /workbench"]

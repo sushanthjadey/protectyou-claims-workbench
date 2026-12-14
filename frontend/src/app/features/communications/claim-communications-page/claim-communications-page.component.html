@@ -1,0 +1,204 @@
+<section
+  class="communications-page"
+  aria-labelledby="communications-title"
+  [attr.aria-busy]="loading()"
+>
+  <header class="screen-heading">
+    <div>
+      <h1 id="communications-title">Repairer Communications</h1>
+      <p>Track and manage communications with the repairer.</p>
+    </div>
+    <button
+      class="button button--primary"
+      type="button"
+      [attr.aria-expanded]="formOpen()"
+      aria-controls="communication-form-panel"
+      (click)="toggleForm()"
+    >
+      <py-icon name="message" />
+      {{ formOpen() ? 'Close form' : 'Record communication' }}
+    </button>
+  </header>
+
+  <p class="record-only-note">This records a communication; it does not send a message.</p>
+
+  @if (formOpen()) {
+    <section
+      class="communication-form-panel"
+      id="communication-form-panel"
+      aria-labelledby="form-title"
+    >
+      <div>
+        <h3 id="form-title">Record a repairer interaction</h3>
+        <p>Enter a factual note of an interaction that has already occurred.</p>
+      </div>
+
+      @if (saveError(); as problem) {
+        <py-alert kind="error" [title]="problem.title">{{ problem.detail }}</py-alert>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="recordCommunication()" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label" for="communication-channel"
+              >Channel <span aria-hidden="true">*</span></label
+            >
+            <input
+              id="communication-channel"
+              class="form-control"
+              type="text"
+              formControlName="channel"
+            />
+            @if (form.controls.channel.touched && form.controls.channel.invalid) {
+              <p class="field-error" role="alert">Enter a communication channel.</p>
+            }
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="communication-direction"
+              >Direction <span aria-hidden="true">*</span></label
+            >
+            <select id="communication-direction" class="form-control" formControlName="direction">
+              <option value="inbound">Inbound</option>
+              <option value="outbound">Outbound</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="repairer-reference"
+              >Repairer reference <span class="optional">Optional</span></label
+            >
+            <input
+              id="repairer-reference"
+              class="form-control"
+              type="text"
+              formControlName="repairerReference"
+            />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="communication-subject"
+              >Subject <span class="optional">Optional</span></label
+            >
+            <input
+              id="communication-subject"
+              class="form-control"
+              type="text"
+              maxlength="200"
+              formControlName="subject"
+            />
+            @if (form.controls.subject.touched && form.controls.subject.hasError('maxlength')) {
+              <p class="field-error" role="alert">Subject must be 200 characters or fewer.</p>
+            }
+          </div>
+
+          <div class="field field--full">
+            <label class="field-label" for="communication-summary"
+              >Summary <span aria-hidden="true">*</span></label
+            >
+            <textarea
+              id="communication-summary"
+              class="form-control"
+              rows="4"
+              maxlength="5000"
+              formControlName="summary"
+              aria-describedby="communication-summary-hint"
+            ></textarea>
+            <p id="communication-summary-hint" class="field-hint">
+              Up to 5,000 characters. Do not include unnecessary sensitive details.
+            </p>
+            @if (
+              form.controls.summary.touched &&
+              (form.controls.summary.hasError('required') ||
+                form.controls.summary.hasError('pattern'))
+            ) {
+              <p class="field-error" role="alert">Enter a summary.</p>
+            } @else if (
+              form.controls.summary.touched && form.controls.summary.hasError('maxlength')
+            ) {
+              <p class="field-error" role="alert">Summary must be 5,000 characters or fewer.</p>
+            }
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="button button--primary" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Recording…' : 'Record communication' }}
+          </button>
+        </div>
+      </form>
+
+      @if (saveNotice(); as notice) {
+        <p class="success-message" role="status">{{ notice }}</p>
+      }
+    </section>
+  }
+
+  @if (loading()) {
+    <py-loading-indicator message="Loading communication records" />
+  } @else if (error(); as problem) {
+    <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
+  } @else if (communications().length === 0) {
+    <py-empty-state
+      title="No communications recorded"
+      description="Recorded interactions with the repairer will appear here."
+      icon="message"
+    />
+  } @else {
+    <section class="conversation-panel" aria-label="Repairer conversation">
+      <ol class="communication-list" aria-label="Conversation history">
+        @for (communication of communications(); track communication.communicationId) {
+          <li>
+            <article
+              class="communication-card"
+              [class.communication-card--inbound]="communication.direction === 'inbound'"
+              [class.communication-card--outbound]="communication.direction === 'outbound'"
+            >
+              <span class="communication-avatar" aria-hidden="true">{{
+                communication.direction === 'inbound' ? 'RP' : 'DA'
+              }}</span>
+              <div class="communication-card__body">
+                <div class="communication-card__bubble">
+                  <div class="communication-card__heading">
+                    <strong class="communication-card__sender">
+                      @if (communication.direction === 'inbound') {
+                        Repairer
+                        @if (communication.repairerReference) {
+                          {{ communication.repairerReference }}
+                        }
+                      } @else {
+                        {{ communication.recordedBy || 'Adjuster' }}
+                      }
+                    </strong>
+                    <time [attr.datetime]="occurredAt(communication)">
+                      {{ occurredAt(communication) | date: 'd MMM y, HH:mm' : 'UTC' }} UTC
+                    </time>
+                  </div>
+                  @if (communication.subject) {
+                    <p class="communication-card__subject">{{ communication.subject }}</p>
+                  }
+                  <p class="communication-card__summary">{{ communication.summary }}</p>
+                  <span class="communication-card__channel">{{ communication.channel }}</span>
+                </div>
+              </div>
+            </article>
+          </li>
+        }
+      </ol>
+      <div class="message-composer" aria-label="Message composer">
+        <input
+          type="text"
+          aria-label="Message to repairer"
+          placeholder="Type a message to the repairer..."
+          disabled
+        />
+        <button class="button button--primary" type="button" aria-label="Send message" disabled>
+          <py-icon name="arrow-right" />
+        </button>
+        <p class="message-composer__note">
+          Sending is unavailable. Use Record communication to log an interaction.
+        </p>
+      </div>
+    </section>
+  }
+</section>

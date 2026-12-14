@@ -9,9 +9,12 @@
 | UX-005 | Claim Communications | Record repairer interactions | records and create form | empty, validation, save failure |
 | UX-006 | Status Change Dialog | Change lifecycle state | current state, allowed targets, reason | invalid, conflict, saving |
 | UX-007 | Global Error / Not Found | Recover from failures | actionable message and navigation | offline, forbidden, not found |
+| UX-008 | Claims Dashboard | Review workload at a glance | total claims, supported status counts, recently active claims | loading, empty, error |
 
 ## Navigation rules
-- Caseload is the default landing screen for a local authenticated adjuster context.
+- Dashboard is a distinct screen from the work queue. **Proposed assumption:** Dashboard is the default landing screen, matching the approved reference ordering.
+- My Caseload is presented as the Claims Work Queue and retains safe filters when navigating to and from claim detail.
 - Claim detail uses a stable claim identifier in the route.
 - Refreshing a deep link should return the same claim view.
 - Preserve safe list filters when navigating back from detail.
+- Dashboard summaries use only values supplied by the summary API; do not derive unsupported portfolio exposure or market totals from a partial claim page.

@@ -1,6 +1,6 @@
 # Design System Specification
 
-**Status:** Design tokens are provisional; validate with design review.
+**Status:** The visual direction was approved by the user on 2026-12-14. Exact token values remain provisional and require rendered visual verification.
 
 ## Principles
 - Consistency over novelty.
@@ -8,6 +8,13 @@
 - Status uses text + icon/shape + colour, never colour alone.
 - Shared components must encode accessibility and interaction states.
 - No arbitrary one-off spacing, shadows or typography.
+
+## Approved visual direction
+- Deep navy primary navigation with a light neutral workspace.
+- Blue primary actions and links; restrained, labelled status tokens.
+- Compact metric cards, bordered panels and scannable data tables with generous alignment.
+- Use the existing ProtectYou product name without Chubb logos or other unapproved brand assets.
+- Keep synthetic examples explicitly labelled and avoid copying screenshot values as factual claims.
 
 ## Token categories to define before implementation
 

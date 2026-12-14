@@ -1,0 +1,116 @@
+<section class="dashboard" id="dashboard" aria-labelledby="dashboard-title">
+  <div class="section-heading">
+    <div>
+      <h1 id="dashboard-title">Claims Dashboard</h1>
+      <p>Overview of claims in this adjuster queue</p>
+    </div>
+    <a class="text-link" routerLink="/claims">View work queue</a>
+  </div>
+
+  <div class="metric-grid" aria-label="Claim counts">
+    <article class="metric">
+      <span class="metric__icon metric__icon--blue"><py-icon name="briefcase" /></span>
+      <span class="metric__value">{{ summary().totalClaims | number }}</span>
+      <span class="metric__label">Total claims</span>
+    </article>
+    @for (status of headlineStatuses; track status) {
+      <article class="metric">
+        <span class="metric__icon" [class]="'metric__icon metric__icon--' + status">
+          <py-icon
+            [name]="
+              status === 'Reported' ? 'file-check' : status === 'UnderReview' ? 'clock' : 'search'
+            "
+          />
+        </span>
+        <span class="metric__value">{{ countFor(status) | number }}</span>
+        <span class="metric__label">{{ labelFor(status) }}</span>
+      </article>
+    }
+  </div>
+
+  <div class="dashboard-grid">
+    <section class="summary-panel" aria-labelledby="status-summary-title">
+      <div class="panel-heading">
+        <h3 id="status-summary-title">Claims by status</h3>
+      </div>
+      @if (statusCounts().length) {
+        <div class="status-summary">
+          <div
+            class="status-chart"
+            role="img"
+            [attr.aria-label]="statusChartLabel()"
+            [style.background]="statusChartGradient()"
+          >
+            <div class="status-chart__center">
+              <strong>{{ statusChartTotal() | number }}</strong>
+              <span>Claims</span>
+            </div>
+          </div>
+          <ul class="status-list">
+            @for (entry of statusCounts(); track entry.status) {
+              <li class="status-list__item">
+                <span class="status-list__label"><py-status-badge [status]="entry.status" /></span>
+                <span class="status-list__count">{{ entry.count | number }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <p class="panel-empty">No status counts are available.</p>
+      }
+    </section>
+
+    <section class="summary-panel recent-panel" aria-labelledby="recent-claims-title">
+      <div class="panel-heading">
+        <h3 id="recent-claims-title">Recent Claims</h3>
+        <a routerLink="/claims" aria-label="View all claims">View all</a>
+      </div>
+      @if (recentClaims().length) {
+        <ul class="recent-list">
+          @for (claim of recentClaims().slice(0, 4); track claim.claimId) {
+            <li>
+              <a [routerLink]="['/claims', claim.claimId]">
+                <span class="recent-list__reference">{{ claim.claimReference }}</span>
+                <span class="recent-list__meta">
+                  <span class="claim-type-indicator">
+                    <py-icon [name]="claimIcon(claim.claimType)" />
+                    <span>{{ claim.claimType }}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ claim.marketCode }}</span>
+                </span>
+                <py-status-badge [status]="claim.status" />
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="panel-empty">No recent claims are available.</p>
+      }
+    </section>
+
+    <section class="summary-panel market-panel" aria-labelledby="market-summary-title">
+      <div class="panel-heading">
+        <h3 id="market-summary-title">Claims by Market</h3>
+      </div>
+      @if (marketCounts().length) {
+        <ul class="market-list">
+          @for (market of marketCounts(); track market.marketCode) {
+            <li>
+              <span class="market-list__name">{{ market.marketCode }}</span>
+              <span class="market-list__bar" aria-hidden="true">
+                <span [style.width.%]="market.percentage"></span>
+              </span>
+              <span class="market-list__percentage"
+                >{{ market.percentage | number: '1.1-1' }}%</span
+              >
+              <strong>{{ market.count | number }}</strong>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="panel-empty">Market counts are not available for this data source.</p>
+      }
+    </section>
+  </div>
+</section>

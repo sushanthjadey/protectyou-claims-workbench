@@ -1,0 +1,54 @@
+<section class="activity-page" aria-labelledby="activity-title" [attr.aria-busy]="loading()">
+  <header class="screen-heading">
+    <div>
+      <h1 id="activity-title">Activity Timeline</h1>
+      <p>Chronological history of key events and updates.</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <py-loading-indicator message="Loading claim activity" />
+  } @else if (error(); as problem) {
+    <py-error-state [title]="problem.title" [description]="problem.detail" (retry)="retry()" />
+  } @else if (entries().length) {
+    <ol class="timeline">
+      @for (entry of entries(); track entry.id) {
+        <li
+          class="timeline__entry"
+          [class.timeline__entry--document]="entry.kind === 'document'"
+          [class.timeline__entry--communication]="entry.kind === 'communication'"
+        >
+          <span class="timeline__icon" aria-hidden="true">
+            <py-icon
+              [name]="
+                entry.kind === 'communication'
+                  ? 'message'
+                  : entry.kind === 'document'
+                    ? 'file'
+                    : 'check'
+              "
+            />
+          </span>
+          <article class="timeline-card">
+            <div class="timeline-card__main">
+              <h3>{{ entry.title }}</h3>
+              <p>{{ entry.summary }}</p>
+            </div>
+            <div class="timeline-card__meta">
+              <time [attr.datetime]="entry.occurredAt"
+                >{{ entry.occurredAt | date: 'd MMM y, HH:mm' : 'UTC' }} UTC</time
+              >
+              <span>{{ entry.actor }}</span>
+            </div>
+          </article>
+        </li>
+      }
+    </ol>
+  } @else {
+    <py-empty-state
+      title="No activity yet"
+      description="Claim events and recorded interactions will appear here."
+      icon="clock"
+    />
+  }
+</section>

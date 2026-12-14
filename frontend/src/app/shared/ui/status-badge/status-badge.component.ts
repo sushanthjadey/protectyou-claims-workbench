@@ -12,6 +12,8 @@ export class StatusBadgeComponent {
   readonly label = computed(() => this.status().replace(/([a-z])([A-Z])/g, '$1 $2'));
   readonly tone = computed(() => {
     switch (this.status().toLowerCase()) {
+      case 'reported':
+        return 'info';
       case 'approved':
       case 'settled':
       case 'closed':

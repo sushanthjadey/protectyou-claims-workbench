@@ -25,6 +25,12 @@
   background: #f0f3f4;
 }
 
+.status-badge--info {
+  border-color: #c4ddf2;
+  color: var(--color-info);
+  background: #eef6ff;
+}
+
 .status-badge--success {
   border-color: #c8e1d5;
   color: #205d46;
